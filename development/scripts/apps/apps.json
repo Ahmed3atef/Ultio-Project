@@ -49,6 +49,21 @@
       "name": "",
       "branch": "",
       "url": "https://github.com/Ahmed3atef/airplane_mode.git"
+    },
+    {
+      "name": "pdf_forms",
+      "branch": "develop",
+      "url": "https://github.com/frappe/pdf_forms.git"
+    },
+    {
+      "name": "erpnext_price_estimation",
+      "branch": "develop",
+      "url": "https://github.com/frappe/erpnext_price_estimation.git"
+    },
+    {
+      "name": "press",
+      "branch": "develop",
+      "url": "https://github.com/frappe/press.git"
     }
   ]
 }
