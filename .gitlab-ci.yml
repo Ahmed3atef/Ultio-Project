@@ -12,7 +12,7 @@ workflow:
       when: never
     # Run on pushes to the long-lived branches and tags. Feature and fix branches run only in their MR,
     # so the first push before the MR exists does not start a second pipeline.
-    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "version-16"
     - if: $CI_COMMIT_BRANCH == "version-15"
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_COMMIT_TAG
