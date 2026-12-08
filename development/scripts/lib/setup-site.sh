@@ -44,6 +44,12 @@ if [[ -z "$SITE_NAME" ]]; then
     exit 1
 fi
 
+if is_site_frappe_v16 "$CONFIG_FILE"; then
+    frappe_v="$(json_app_branch "$CONFIG_FILE" "frappe")"
+    log_err "Site '$SITE_NAME' uses Frappe version 16 (branch: ${frappe_v:-v16}), which is not supported on this version-15 branch."
+    exit 1
+fi
+
 # ── App installation ──────────────────────────────────────────────────────────
 
 rollback_app() {
@@ -58,18 +64,61 @@ rollback_app() {
 checkout_branch() {
     local app="$1"
     local branch="$2"
+    local app_dir="$APPS_DIR/$app"
 
-    if [[ ! -d "$APPS_DIR/$app" ]]; then
-        log_err "App folder not found: $APPS_DIR/$app — run get-apps.sh first."
+    if [[ ! -d "$app_dir" ]]; then
+        log_err "App folder not found: $app_dir — run get-apps.sh first."
         exit 1
     fi
 
     log_info "Switching $app → $branch"
-    git -C "$APPS_DIR/$app" checkout "$branch" || {
-        log_err "Failed to checkout '$branch' for $app"
-        exit 1
-    }
-    log_ok "On branch $branch"
+
+    # 1. Keep checkout unchanged when the requested branch or tag already exists locally
+    if git -C "$app_dir" show-ref --verify --quiet "refs/heads/$branch" || \
+       git -C "$app_dir" show-ref --verify --quiet "refs/tags/$branch" || \
+       git -C "$app_dir" rev-parse --verify --quiet "refs/remotes/origin/$branch" || \
+       git -C "$app_dir" rev-parse --verify --quiet "refs/remotes/upstream/$branch" || \
+       [[ "$branch" == "HEAD" ]]; then
+        git -C "$app_dir" checkout "$branch" || {
+            log_err "Failed to checkout '$branch' for $app"
+            exit 1
+        }
+        log_ok "On branch $branch"
+        return 0
+    fi
+
+    # 2. If it is missing, use the existing upstream/origin convention
+    local remote="origin"
+    if git -C "$app_dir" remote get-url upstream >/dev/null 2>&1; then
+        remote="upstream"
+    fi
+
+    # 3. Fetch only the requested branch into its remote tracking ref, then check it out with tracking
+    log_info "Branch '$branch' not found locally for $app. Fetching from $remote..."
+    if git -C "$app_dir" fetch "$remote" "+refs/heads/${branch}:refs/remotes/${remote}/${branch}" 2>/dev/null; then
+        git -C "$app_dir" checkout -B "$branch" "$remote/$branch" || {
+            log_err "Failed to checkout '$branch' for $app"
+            exit 1
+        }
+        git -C "$app_dir" config "branch.${branch}.remote" "$remote" 2>/dev/null || true
+        git -C "$app_dir" config "branch.${branch}.merge" "refs/heads/${branch}" 2>/dev/null || true
+        log_ok "On branch $branch"
+        return 0
+    fi
+
+    # 4. Preserve support for configured tags and report fetch failures clearly
+    log_info "Checking if '$branch' is a tag on $remote..."
+    if git -C "$app_dir" fetch "$remote" "+refs/tags/${branch}:refs/tags/${branch}" 2>/dev/null; then
+        git -C "$app_dir" checkout "$branch" || {
+            log_err "Failed to checkout tag '$branch' for $app"
+            exit 1
+        }
+        log_ok "On tag $branch"
+        return 0
+    fi
+
+    log_err "Failed to find or fetch ref '$branch' for $app from $remote"
+    exit 1
 }
 
 checkout_all_apps() {

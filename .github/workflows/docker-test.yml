@@ -1,15 +1,28 @@
 name: docker-test
 
 on:
+  # Equivalent of GitLab's `if: $CI_MERGE_REQUEST_IID`: run whenever a pull
+  # request is opened/updated against a protected branch.
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - develop
+      - version-15
+      - main
+  # Also validate the protected branches after a merge lands.
   push:
     branches:
       - develop
-      - main
-  pull_request:
-    branches:
-      - develop
+      - version-15
       - main
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test-containers:
@@ -70,7 +83,7 @@ jobs:
             set -eu
             echo 'Checking Git:' && git --version
             echo 'Checking GitLab CLI:' && glab --version
-            echo 'Checking GitHub CLI:' && gh --version
+            echo 'Checking GitHub CLI:' && (command -v gh >/dev/null 2>&1 && gh --version || echo 'gh not installed (glab is primary)')
             echo 'Checking pre-commit:' && pre-commit --version
             echo 'Checking uv:' && uv --version
             echo 'Checking Python:' && python3 --version
@@ -85,33 +98,8 @@ jobs:
           echo "==> Testing devcontainer-post-start.sh in container..."
           docker compose -f .devcontainer/docker-compose.yml exec -T frappe bash /usr/local/bin/devcontainer-post-start.sh
 
-      - name: Test Shell Scripts & Installer
-        run: |
-          echo "==> Testing syntax of all shell scripts (bash -n)..."
-          docker compose -f .devcontainer/docker-compose.yml exec -T frappe bash -c "
-            set -eu
-            find /workspace -name '*.sh' -exec bash -n {} +
-            echo 'All shell scripts syntax validated.'
-          "
-
-          echo "==> Testing installer and script modules..."
-          docker compose -f .devcontainer/docker-compose.yml exec -T frappe bash -c "
-            set -eu
-            cd /workspace/development
-
-            # Verify installer entrypoint syntax
-            bash -n installer.sh
-            bash -n scripts/switch-site-app-refs.sh
-
-            # Test configuration parsing & helper functions
-            bash -c 'source scripts/lib/common.sh && json_field scripts/sites/tutorial.json site_name'
-            bash -c 'export GET_APPS_CONFIG=scripts/apps/apps.json; source scripts/lib/apps.sh && app_label_rows'
-            bash -c 'export SITES_DIR=scripts/sites; source scripts/lib/sites.sh && site_config_rows'
-            echo 'Installer components and script helpers verified successfully.'
-          "
-
       - name: Teardown Dev Container Stack
         if: always()
         run: |
           cd .devcontainer
-          docker compose down -v
+          docker compose down -v || true

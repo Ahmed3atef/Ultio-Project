@@ -65,6 +65,47 @@
       "console": "internalConsole",
       "args": ["start", "socketio", "watch", "schedule", "worker"],
       "postDebugTask": "Clean Honcho SocketIO Watch Schedule Worker"
+    },
+    {
+      "name": "Frappe: debug current test file",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/run_tests.py",
+      "args": ["--file", "${file}"],
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
+      "name": "Frappe: debug test module",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/run_tests.py",
+      "args": ["--module", "${input:testModule}"],
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
+      "name": "Frappe: debug app tests",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/run_tests.py",
+      "args": ["--app", "${input:testApp}"],
+      "console": "integratedTerminal",
+      "justMyCode": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "testModule",
+      "type": "promptString",
+      "description": "Test module",
+      "default": "handover.tests.test_unit_collection"
+    },
+    {
+      "id": "testApp",
+      "type": "promptString",
+      "description": "App",
+      "default": "handover"
     }
   ],
   "compounds": [

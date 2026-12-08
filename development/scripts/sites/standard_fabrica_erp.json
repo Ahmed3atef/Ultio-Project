@@ -74,6 +74,10 @@
       "branch": "develop"
     },
     {
+      "name": "fabrica_loans",
+      "branch": "develop"
+    },
+    {
       "name": "learning_center",
       "branch": "main"
     },
@@ -95,6 +99,14 @@
     },
     {
       "name": "fabrica_commit",
+      "branch": "main"
+    },
+    {
+      "name": "fabrica_saw_connector",
+      "branch": "develop"
+    },
+    {
+      "name": "document_management_system",
       "branch": "main"
     }
   ]

@@ -1,0 +1,26 @@
+{
+  "agents": ["claude-code", "codex"],
+  "sources": {
+    "frappe/skills": [
+      "code-style",
+      "deep-app-audit",
+      "draft-security-advisory",
+      "fix-issue",
+      "frappe-code-review",
+      "resolve-backport-conflicts",
+      "technical-writing",
+      "ui-design"
+    ],
+    "https://github.com/frappe/skills/tree/959b9fc677b1bec1aa28bd63b84a2302be1caecb": [
+      "frappe-app-dev"
+    ],
+    "anthropics/skills": [
+      "skill-creator",
+      "webapp-testing"
+    ],
+    "tt-a1i/archify": [
+      "archify",
+      "archify-pr"
+    ]
+  }
+}

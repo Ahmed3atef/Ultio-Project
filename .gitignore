@@ -3,3 +3,11 @@ development/backups/*
 development/backup/*
 development/doc/*
 development/docs/*
+__pycache__/
+development/CLAUDE.local.md
+development/.agents/rules/memory.local.md
+development/.claude/settings.local.json
+development/.agents/skills/
+development/.agents/.skills-updated
+development/.claude/skills/
+development/.archify/

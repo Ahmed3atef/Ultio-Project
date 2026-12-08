@@ -35,6 +35,7 @@ init_bench() {
     bench set-config -g redis_queue    "redis://redis-queue:6379"
     bench set-config -g redis_socketio "redis://redis-queue:6379"
     bench set-config -gp developer_mode "1"
+    bench set-config -gp allow_tests    "1"
 
     popd > /dev/null
 

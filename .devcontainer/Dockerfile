@@ -1,53 +1,33 @@
 FROM docker.io/frappe/bench:v5.27.0
 
 LABEL maintainer="Ultio Project"
-LABEL description="Extended Frappe Bench image with GitLab CLI, GitHub CLI, pre-commit, and devcontainer tooling"
+LABEL description="Extended Frappe Bench image with GitLab CLI, pre-commit, and devcontainer tooling"
 
 USER root
 
-# CLI tool versions
-ARG GLAB_VERSION=1.119.0
-ARG GH_VERSION=2.69.0
-
-# Install GitLab CLI (glab) with multi-architecture support (amd64 / arm64)
+# Install latest GitLab CLI (glab) and GitHub CLI (gh)
 RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends curl ca-certificates; \
+    # 1. Install latest GitHub CLI (gh) via official APT repository
+    mkdir -p -m 755 /etc/apt/keyrings; \
+    curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg; \
+    chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg; \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends gh; \
+    # 2. Install latest GitLab CLI (glab) from official release
     ARCH="$(dpkg --print-architecture)"; \
-    case "${ARCH}" in \
-        amd64) GLAB_ARCH="linux_amd64" ;; \
-        arm64) GLAB_ARCH="linux_arm64" ;; \
-        *) echo "Unsupported architecture: ${ARCH}" && exit 1 ;; \
-    esac; \
-    GLAB_DEB="glab_${GLAB_VERSION}_${GLAB_ARCH}.deb"; \
-    echo "Installing GitLab CLI v${GLAB_VERSION} (${GLAB_ARCH})..."; \
-    wget -qO /tmp/glab.deb "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/${GLAB_DEB}" \
-        || wget -qO /tmp/glab.deb "https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/packages/generic/glab/${GLAB_VERSION}/${GLAB_DEB}"; \
-    dpkg -i /tmp/glab.deb || (apt-get update && apt-get install -f -y); \
+    GLAB_TAG="$(curl -sI https://gitlab.com/gitlab-org/cli/-/releases/permalink/latest | grep -i "^location:" | tr -d '\r' | awk -F'/' '{print $NF}')"; \
+    GLAB_VERSION="${GLAB_TAG#v}"; \
+    curl -fsSL "https://gitlab.com/gitlab-org/cli/-/releases/${GLAB_TAG}/downloads/glab_${GLAB_VERSION}_linux_${ARCH}.deb" -o /tmp/glab.deb; \
+    dpkg -i /tmp/glab.deb; \
     rm -f /tmp/glab.deb; \
+    # Cleanup apt caches
+    rm -rf /var/lib/apt/lists/*; \
+    # Verify installations
+    gh --version; \
     glab --version
-
-# Install GitHub CLI (gh) with multi-architecture support (amd64 / arm64)
-RUN set -eux; \
-    ARCH="$(dpkg --print-architecture)"; \
-    case "${ARCH}" in \
-        amd64) GH_ARCH="amd64" ;; \
-        arm64) GH_ARCH="arm64" ;; \
-        *) echo "Unsupported architecture: ${ARCH}" && exit 1 ;; \
-    esac; \
-    GH_DEB="gh_${GH_VERSION}_linux_${GH_ARCH}.deb"; \
-    echo "Installing GitHub CLI v${GH_VERSION} (${GH_ARCH})..."; \
-    wget -qO /tmp/gh.deb "https://github.com/cli/cli/releases/download/v${GH_VERSION}/${GH_DEB}" \
-        || ( \
-            mkdir -p -m 755 /etc/apt/keyrings \
-            && wget -qO- https://cli.github.com/packages/githubcli-archive-keyring.gpg | tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null \
-            && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
-            && echo "deb [arch=${ARCH} signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
-            && apt-get update && apt-get install -y gh \
-        ); \
-    if [ -f /tmp/gh.deb ]; then \
-        dpkg -i /tmp/gh.deb || (apt-get update && apt-get install -f -y); \
-        rm -f /tmp/gh.deb; \
-    fi; \
-    gh --version
 
 # Configure system-wide Git HTTP performance optimizations and SSH defaults
 RUN git config --system http.version HTTP/1.1 \
@@ -61,10 +41,14 @@ RUN git config --system http.version HTTP/1.1 \
 USER frappe
 ENV PATH="/home/frappe/.local/bin:${PATH}"
 RUN uv tool install pre-commit
+# pyright serves the pyright-lsp Claude Code plugin; the agent home folders must exist so their volumes are owned by frappe
+RUN uv tool install pyright && mkdir -p /home/frappe/.claude /home/frappe/.codex /home/frappe/.gemini
 
 # Switch to root to expose pre-commit in /usr/local/bin and install lifecycle scripts
 USER root
-RUN ln -sf /home/frappe/.local/bin/pre-commit /usr/local/bin/pre-commit
+RUN ln -sf /home/frappe/.local/bin/pre-commit /usr/local/bin/pre-commit \
+    && ln -sf /home/frappe/.local/bin/pyright /usr/local/bin/pyright \
+    && ln -sf /home/frappe/.local/bin/pyright-langserver /usr/local/bin/pyright-langserver
 
 # Copy devcontainer helper scripts into system PATH
 COPY scripts/post-create.sh /usr/local/bin/devcontainer-post-create.sh

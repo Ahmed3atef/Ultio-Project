@@ -64,6 +64,11 @@ services:
       - ..:/workspace:cached
       # Enable if you require git cloning
       - ${HOME}/.ssh:/home/frappe/.ssh
+      # Keeps Claude Code login, memory and chat history across container rebuilds
+      - claude-home:/home/frappe/.claude
+      # Keeps the Codex and Antigravity logins, memories and settings across container rebuilds
+      - codex-home:/home/frappe/.codex
+      - gemini-home:/home/frappe/.gemini
     working_dir: /workspace/development
     ports:
       - 8000-8005:8000-8005
@@ -97,5 +102,8 @@ services:
   #   network_mode: "host"
 volumes:
   mariadb-data:
+  claude-home:
+  codex-home:
+  gemini-home:
   #postgresql-data:
   #mailpit-data:

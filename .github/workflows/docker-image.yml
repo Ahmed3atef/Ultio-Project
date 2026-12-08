@@ -1,20 +1,34 @@
 name: Docker Image CI
 
 on:
+  # Equivalent of GitLab's `if: $CI_MERGE_REQUEST_IID`: run whenever a pull
+  # request is opened/updated against a protected branch.
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - develop
+      - version-15
+      - main
+  # Also validate the protected branches after a merge lands.
   push:
     branches:
       - develop
-      - main
-  pull_request:
-    branches:
-      - develop
+      - version-15
       - main
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     name: Build & Validate Docker Image
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -27,7 +41,7 @@ jobs:
 
           echo "==> Validating .devcontainer/docker-compose.yml..."
           cd .devcontainer
-          docker compose config
+          docker compose config --quiet
 
       - name: Build Docker Image
         run: |

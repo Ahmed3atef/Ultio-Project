@@ -1,0 +1,57 @@
+{
+  "session-start": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/development/.agents/hooks/hook.py\" antigravity session-start",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "guard-core-apps": {
+    "PreToolUse": [
+      {
+        "matcher": "^(write_file|edit_file)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/development/.agents/hooks/hook.py\" antigravity guard-core-apps",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "confirm-git-commit": {
+    "PreToolUse": [
+      {
+        "matcher": "^run_command$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/development/.agents/hooks/hook.py\" antigravity confirm-git-commit",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "ruff-on-edit": {
+    "PostToolUse": [
+      {
+        "matcher": "^(write_file|edit_file)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/development/.agents/hooks/hook.py\" antigravity ruff-on-edit",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}

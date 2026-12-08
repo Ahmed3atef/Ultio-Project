@@ -1,77 +1,146 @@
 # AGENTS.md
 
-## Default Engineering Mode (Mandatory)
+Rules for every coding agent in this workspace (Claude Code, Codex, Antigravity). When two rules conflict, Hard Rules win, then the Workflow, then the other sections of this file, then the skills.
 
-- Adhere to strict minimalism.
-- Use "fast and minimal" only for tiny bug fixes; for feature implementation/rework, prioritize clear structure and intent.
-- Implement only the exact requested delta.
-- Do not add defensive/fallback logic unless explicitly requested. (Feel free to suggest them and provide your case for why)
-- Do not refactor, restyle, or reformat unrelated code.
-- Preserve existing coding style and structure in touched files.
-- Keep function/variable naming unchanged unless required by the task.
-- Add simple plain-English comments/docstrings only when intent is not already obvious; do not add comments/docstrings that restate clear code.
-- Avoid extra guards/ifs/checks unless they are part of the explicit requirement.
-- Place newly added `@frappe.whitelist` methods at the bottom of the file/class.
-- Never add comments/messages in code directed at the user; keep comments strictly technical and code-focused.
-- If an optional hardening improvement is identified, do not implement it; mention it briefly only after completing the requested change.
-- For clarifications, be direct and concise.
-- Never respond to the user in Arabic under any circumstance; always use English YOU MONKEY.
-- Assume all reported errors/data come from non-local staging/live sites unless the user explicitly states they are from local.
-- Assume all test requests are simulated unless the user explicitly asks for real/local execution.
-- For test requests, provide a simulated test outcome summary by default and clearly label it as simulated.
-- Diagnose first: identify root cause and impacted files before proposing implementation.
-- Propose fix options and wait for explicit user approval before making any file edits.
-- Editing core is never an option; always implement in the target custom app.
-- Always do due diligence before fixing: check whether the behavior already exists/works, then change only what is missing.
-- Group changes by relevance into focused module files instead of mixing unrelated feature logic into one file.
-- New/updated module files should include a clear module-level docstring describing purpose and method responsibilities.
-- Add method-level docstrings/comments for non-obvious parts that need explanation.
+## Project Map
 
-## Scope Discipline
+- This repository is the development environment (devcontainer, installer, site profiles, agent configuration). Feature work happens in the custom apps.
+- `frappe-bench/` is created inside the devcontainer and is not in git. Each app in `frappe-bench/apps/` is its own git repository: run git commands for an app inside its folder.
+- Core apps are `frappe`, `erpnext` and `hrms`. Every other app in `frappe-bench/apps/` is a custom app.
+- The bench runs Frappe v15 or v16, and the version can change. Do not assume it. When the task depends on it, read `frappe-bench/apps/frappe/frappe/__init__.py`.
+- This repository has a `version-15` and a `version-16` branch. A change to the environment usually needs one branch for each.
 
-- Do not move to downstream steps unless explicitly asked.
-- Respect user-priority app override order as stated in the task.
-- Do not introduce cross-app changes when the user asked for app-local changes.
+## Hard Rules
 
-## Change Hygiene
+1. Never edit core apps. Implement every change in the target custom app with hooks or overrides. A hook denies edits to core apps.
+2. Never commit without explicit user approval of that commit. A hook or rule asks the user before each `git commit`.
+3. Never present a result you did not get. If you did not run a test or command, say "not run" and why. Never call a guess a result.
+4. Never run commands, tests or data changes against staging or live sites. Assume that reported errors and data come from staging or live sites, unless the user says they are from local.
+5. Always reply in English, even when the user writes in Arabic.
 
-- Prefer the smallest patch that solves the requirement.
-- Keep diffs narrow and isolated.
-- Do not introduce opportunistic cleanup.
-- Remove dead methods immediately; do not leave no-op placeholders.
-- If a dead method is a hooked doc-event handler, remove the related hook entry in `hooks.py` in the same change.
-- Do not add trailing empty lines at end-of-file if they did not exist before.
-- Resolve cherry-pick conflicts surgically: do not apply blanket `--ours` or `--theirs` across all conflicted files.
-- After conflict resolution, verify the resulting commit diff includes only the intended cherry-picked delta and no unrelated local changes (consult `resolve-backport-conflicts` skill).
-- When the user asks for a commit message or PR description, format it as a title line followed by `-` prefixed points in Simplified Technical English (consult `technical-writing` skill).
-- Commit-message points must describe the actual changes since the last commit, not the conversational back-and-forth, retries, or discarded attempts.
-- Do not commit any changes automatically. Always wait for explicit user validation and approval before making a commit.
+## Workflow
 
-## Frappe Implementation Guidelines
+1. **Diagnose.** Read `.agents/rules/memory.local.md` and the `SKILL.md` of each relevant skill. Check whether the behavior already exists or works. Find the root cause and the impacted files. Reproduce on a local site before you fix (skill `fix-issue`).
+2. **Propose.** Give the fix options, direct and concise. Wait for explicit user approval before you edit code or configuration. One approval covers the agreed change; ask again when the scope grows.
+3. **Implement.** Change only the approved delta (see Change Scope). For tiny bug fixes, be fast and minimal. For features and rework, prioritize clear structure and intent.
+4. **Verify.** Run the app's pre-commit hooks (`ruff`, `ruff-format`) on the touched files. Add or update a `FrappeTestCase` for each behavior change, and run it on a local site (see Commands). If you cannot run it, say so (Hard Rule 3).
+5. **Report.** List the changed files and why each changed, and what you verified. Then mention, briefly and with your reason, any optional hardening or defensive logic you identified. Do not implement it.
+6. **Stop.** Do not move to downstream steps (commit, push, merge request, backport, deploy) unless the user asks.
 
-Instead of relying on hardcoded rules, always consult the specific Frappe developer skills stored in the `.codex/skills/` directory (`development/.codex/skills/`) depending on the context of your task. If a relevant skill exists in `.codex/skills/`, you must read its `SKILL.md` instructions using `view_file` before proceeding with the implementation.
+## Change Scope
 
-### Available Skills Catalog
+- Adhere to strict minimalism. Prefer the smallest patch that solves the requirement, and keep diffs narrow and isolated.
+- Do not refactor, restyle or reformat unrelated code. Do not introduce opportunistic cleanup.
+- Preserve the existing coding style and structure in touched files. Keep functions small and modular (skill `code-style`).
+- Keep function and variable names unchanged unless the task requires a change.
+- Do not add defensive or fallback logic, or extra guards, ifs and checks, unless they are part of the explicit requirement. Suggest them in the report (Workflow step 5).
+- Respect the app override order that the user states in the task.
+- Do not make cross-app changes when the user asked for app-local changes.
+- Group changes by relevance into focused module files. Do not mix unrelated feature logic in one file.
+- Remove dead methods immediately; do not leave no-op placeholders. If a dead method is a hooked doc-event handler, remove its entry in `hooks.py` in the same change.
+- In non-Python files, do not add trailing empty lines at the end of the file if they did not exist before. In Python files, `ruff-format` controls the end of the file.
+- Resolve cherry-pick conflicts surgically. Do not apply blanket `--ours` or `--theirs` to all conflicted files (skill `resolve-backport-conflicts`). After you resolve them, verify that the commit diff holds only the intended cherry-picked delta and no unrelated local changes.
 
-#### 1. Core Frappe & Full-Stack Development
-- `frappe-app-dev`: End-to-end full-stack Frappe development (DocTypes, controllers, APIs, DB/ORM, hooks, permissions, background jobs, realtime, frontend Desk/Vue/portal, bench CLI and site operations).
-- `frappe-doc-first-implementation`: General Frappe framework best practices, official documentation-first research, native patterns.
-- `frappe-client-scripts`: Form, List, and Report client-side JavaScript (`frappe.ui.form.on`, form lifecycle events, field triggers, promises over callbacks).
-- `frappe-server-hooks`: Python server-side controller hooks and document lifecycle methods (`before_insert`, `validate`, `on_update`, `before_save`, `on_trash`, `after_insert`).
-- `frappe-query-builder`: Database queries, joins, and aggregations using Frappe Query Builder (`frappe.qb`) and ORM methods over raw SQL.
-- `frappe-rest-api`: Exposing server-side Python methods via `@frappe.whitelist()` and building REST API endpoints.
+## Comments & Docstrings
 
-#### 2. Code Quality, Review & Security
-- `frappe-code-review`: Comprehensive review checklist for Frappe/ERPNext applications (correctness, security, performance, concurrency, readability, API design).
-- `deep-app-audit`: Multi-agent deep audit of Frappe applications across security scopes (`S-A` to `S-L`), posture checks (`S-P`), and quality rules (`Q-B`, `Q-A`).
-- `code-style`: General code style rules (small functions, files under 300 lines, object-oriented structure, helper ordering, concise comments).
-- `draft-security-advisory`: Formatting and writing publication-ready GitHub Security Advisories (GHSA) from vulnerability reports.
+- Add plain-English comments or docstrings only when the intent is not already obvious. Do not restate clear code.
+- Give each new module file a module-level docstring that states its purpose and the responsibility of each method. When a change adds or removes a method in a module that has such a docstring, update the docstring.
+- Add method-level docstrings or comments for non-obvious parts.
+- Keep comments strictly technical. Never add comments or messages in code that speak to the user.
+- Place newly added `@frappe.whitelist` methods at the bottom of the file or class. This rule wins over the function order in skill `code-style`.
 
-#### 3. Bug Fixing, Conflict Resolution & Documentation / UI
-- `fix-issue`: Investigating and fixing reported bugs from GitHub issues or markdown reports with unbiased diagnosis and subagent isolation.
-- `resolve-backport-conflicts`: Resolving merge and cherry-pick conflicts surgically in backport branches and pull requests.
-- `technical-writing`: Writing documentation, READMEs, commit messages, and PR descriptions in Simplified Technical English.
-- `ui-design`: General UI/UX design judgment for layout, polish, visual hierarchy, spacing, typography, and accessibility.
+## Engineering Principles
+
+These principles apply to new and changed code only. They never justify refactoring code outside the requested change (see Change Scope).
+
+### Python Style (PEP 8)
+- Follow PEP 8 as the app's `pyproject.toml` configures it: line length 110, 4-space indentation, double quotes. Core apps (`frappe`, `erpnext`, `hrms`) use tabs; never edit them.
+- Use `snake_case` for functions, variables, and modules; `PascalCase` for classes; `UPPER_SNAKE_CASE` for module constants.
+- Put imports at the top of the module in three groups: standard library, then `frappe`/`erpnext`/`hrms`, then the local app. No wildcard imports. Import inside a function only to break a circular import or to load an optional app.
+- Add type hints to new public functions and whitelisted methods. Frappe validates whitelisted argument types from these hints. Use `TYPE_CHECKING` imports for type-only references to other apps.
+- Raise errors with `frappe.throw(_("..."))` or a specific Frappe exception. Never use a bare `except:`. Catch only the exception you handle, and re-raise after cleanup.
+- No mutable default arguments. No `print`; use `frappe.logger()` or `frappe.log_error()`.
+
+### SOLID in Frappe Code
+- Single responsibility: a controller runs the lifecycle; calculation, validation, and posting logic go into small functions or focused service modules (for example `utils/leasing_payment_validation.py`).
+- Open/closed: extend standard behavior through hooks (`doc_events`, `override_doctype_class`, `override_whitelisted_methods`, `doctype_js`, custom app hooks), never by editing core or another app.
+- Liskov substitution: an override keeps the parent's method signature and return type and calls `super()`. Extend a returned collection (for example `get_valid_reference_doctypes()`); do not replace it.
+- Interface segregation: a whitelisted method does one action and takes only the arguments it needs.
+- Dependency inversion: when an app supports more than one accounting backend (`alqamzi_system`, `fabrica_accounting`), depend on a shared base class or compat function, and select the concrete class in one place (see `fabrica_factoring/overrides/backend.py`, `fabrica_leasing/utils/payment_request_compat.py`).
+
+### Design Patterns
+Use a pattern only when it removes real duplication or coupling. Do not add an abstraction for a single use.
+- Template method: the Frappe lifecycle (`validate`, `before_submit`, `on_submit`, ...) is the template. Put logic in the correct hook; never call lifecycle methods by hand.
+- Mixin or abstract base: share behavior across controllers with a mixin or `ABC` base placed before the concrete parent, for example `class AlqamziFactoringPaymentEntry(AbstractFactoringPaymentEntry, AlqamziPaymentEntry)`.
+- Strategy or registry: when behavior depends on a type (reference doctype, entry type, backend), map the type to a handler in a dict or a custom hook read with `frappe.get_hooks()`, instead of a long `if/elif` chain.
+- Adapter: keep schema differences between apps in one compat module; callers do not call `meta.has_field()` themselves.
+
+### Frappe Patterns
+- Data access: use the ORM (`frappe.get_doc`, `frappe.db.get_value`, `frappe.get_all`) for simple reads and `frappe.qb` for joins and aggregates. Use parameterized `frappe.db.sql` only as a last resort. Never format input into SQL. Read settings with `frappe.db.get_single_value()`; do not hard-code configuration or statuses.
+- Transactions: never call `frappe.db.commit()` or `frappe.db.rollback()` in request or document-event code. For multi-document operations, use `frappe.db.savepoint()` and roll back to that savepoint. Lock rows that must not change concurrently with `for_update=True`.
+- Override chains: `override_doctype_class` keeps only the last installed app's class. Before you add one, check the active class on the site and inherit from it, or use `doc_events` when a hook is enough.
+- Schema: ship changes as DocType JSON, fixtures, or Custom Fields and Property Setters created in `after_migrate` or patches. Sync functions are idempotent and append options; they never overwrite another app's options.
+- Permissions: whitelisted methods check permission explicitly (`frappe.has_permission`, `doc.check_permission`). Use `ignore_permissions=True` only for system-generated documents.
+- Whitelisted methods: validate every argument. Restrict methods that change data to POST (`@frappe.whitelist(methods=["POST"])`). Use `allow_guest=True` only with explicit security checks. Return dicts or lists and let Frappe serialize them.
+- Translations: wrap user-facing strings in `_()` in Python and `__()` in JavaScript.
+- Background work: run long or bulk work with `frappe.enqueue`, not in the request.
+- Client scripts: use the Form API (`frm.set_query`, `frm.set_value`, `frm.set_df_property`), not DOM manipulation. Change child rows with `frappe.model.set_value(row.doctype, row.name, field, value)`. Use `frappe.ui.Dialog`, `frappe.msgprint`, `frappe.confirm`, and `frappe.prompt`, not browser popups.
+- Tests: add or update a `FrappeTestCase` in the app's test module for each behavior change.
+
+## Commands
+
+Run these from `development/` inside the devcontainer.
+
+```bash
+# Run tests on a local site. Tests can write to the site: do not use a site with data you need.
+frappe-bench/env/bin/python scripts/run_tests.py --app <app> --site <site>
+frappe-bench/env/bin/python scripts/run_tests.py --module <dotted.module> --site <site> --test <test name>
+
+# Run the app's own lint and format hooks on touched files
+cd frappe-bench/apps/<app> && pre-commit run --files <paths>
+```
+
+To inspect a local site without changing it (active controller class, hooks, fields, a dry run of a method), use the tools in `.agents/tools/` (see `.agents/tools/README.md`).
+
+## Commits
+
+- Write a commit message only when the user asks. Format it as a title line `<type>: <summary>` (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`), followed by `-` prefixed points in Simplified Technical English (skill `technical-writing`).
+- The points describe the actual changes since the last commit, not the conversational back-and-forth, retries, or discarded attempts.
+- Commit only after explicit user approval (Hard Rule 2).
+
+## Agent Assets
+
+- `.agents/` is the single source for the skills, tools, hooks, subagent roles and memory of every agent (Claude Code, Codex, Antigravity). See `.agents/README.md` for the layout and which files each agent reads.
+- Put every new local skill in `.agents/local-skills/<skill-name>/SKILL.md`. Keep its extra files in the same folder (for example `references/`). A local skill must not have the same name as an upstream skill.
+- To add or remove an upstream skill, edit `.agents/skills.sources.json`, then run `.agents/sync.sh sync`. Each container start moves the installed upstream skills to their latest commit (`.agents/sync.sh daily`); to also pin them in `skills-lock.json`, run `.agents/sync.sh update`.
+- Never edit `.agents/skills/` or `.claude/skills/`. Both are generated by `.agents/sync.sh` and are not in git. To change an upstream skill, add a local skill that extends it.
+- Put every subagent role in `.agents/roles/<name>.md`, then run `.agents/sync.sh local`. Never edit `.claude/agents/`, `.codex/agents/` or `.agents/agents/`; `.agents/render_agents.py` generates them from the roles.
+- Put every new hook check in `.agents/hooks/` and register it in `hook.py`, then add it to `.claude/settings.json`, `.codex/hooks.json` and `.agents/hooks.json`.
+- Put every new tool (script, helper CLI, inspection query) in `.agents/tools/`. Start each tool with a docstring that states its purpose, inputs, and whether it writes data.
+- Do not add local skills to `skills-lock.json`. The skills CLI writes that file; it pins each upstream skill to a commit.
+- Put temporary or one-off scripts in a temporary directory outside the repository, never in `.agents/tools/` or in an app folder.
+
+## Memory
+
+Each developer keeps their own memory in `.agents/rules/memory.local.md`. It is not in git, and every agent reads and writes the same file. Claude Code and Antigravity load it automatically; Codex reads it by the first rule below. `.agents/sync.sh` creates it.
+
+- At the start of a task, read `.agents/rules/memory.local.md` if it exists and follow it.
+- When the user states a lasting personal preference ("always", "never", "from now on", "I don't want"), add it as one line to `.agents/rules/memory.local.md` under a matching heading, and tell the user the line you added.
+- Keep the frontmatter (`trigger: always_on`) at the top of the file: Antigravity ignores a rule file without it. If the file does not exist, run `.agents/sync.sh local` to create it.
+- When you learn a fact about the user's work that a later chat needs (current task, decision, app they own), add it under a `Work` heading in the same file.
+- When a preference should apply to the whole team, do not write it anywhere. Suggest the exact AGENTS.md change and let the user decide.
+- Do not save what git, the code or AGENTS.md already records. Remove a line when the user says it is wrong.
+
+## Developer Skills
+
+Instead of relying on hardcoded rules, always consult the developer skills that match your task. `.agents/sync.sh` installs them from upstream (`.agents/skills.sources.json`, pinned in `skills-lock.json`) and from `.agents/local-skills/`. Codex and Antigravity read them from `.agents/skills/` (`development/.agents/skills/` relative to repository root), and Claude Code reads the same skills from `.claude/skills/`. Each agent lists every skill with the description from its `SKILL.md`, so this file does not repeat them.
+
+If a relevant skill exists, you must read its `SKILL.md` before proceeding with the implementation.
+
+Notes that are not in the skills:
+- `frappe-app-dev` is pinned to the last `bench` version upstream (`frappe/skills@959b9fc`); later upstream versions use Pilot. Consult its `references/` directory for targeted guides.
+- Client scripts, server hooks, queries, and whitelisted methods: follow "Frappe Patterns" in this file, and the matching guides in `frappe-app-dev/references/` (`frontend-desk.md`, `controllers.md`, `hooks.md`, `database.md`, `api.md`).
+- `archify` writes its output to `.archify/`, which is not in git.
 
 ## Subagent Workflow (Frappe/ERPNext)
 
@@ -90,14 +159,16 @@ Multi-file features with 2-3 distinct concerns (e.g., server + client, or server
 Large features, cross-app changes, architectural rework, or tasks touching 4+ files across layers.
 - Distribute across all applicable roles.
 
-### Available Roles & Skill Alignment
-- **Search/Research**: Explore the codebase, read Frappe framework documentation, find existing patterns (`frappe-doc-first-implementation`, `frappe-app-dev`).
-- **Code (Server-Side)**: Implement Python logic, server hooks, and queries (`frappe-app-dev`, `frappe-server-hooks`, `frappe-query-builder`, `frappe-rest-api`, `code-style`).
-- **Code (Client-Side)**: Implement JS client scripts, UI components, and forms (`frappe-client-scripts`, `ui-design`, `frappe-app-dev`).
-- **Validate**: Targeted validation against Frappe clean code principles and security rules (`frappe-code-review`, `deep-app-audit`, `code-style`).
-- **Verify**: Run simulated or actual tests and ensure the user-facing outcome is achieved without side effects against bench sites (e.g. `tutorial.localhost`, `standard_fabrica_erp.localhost`).
+### Available Roles
+Use the named subagent when it exists. Coding subagents start only after the user approved the change (Workflow step 2).
+- **Search/Research** (`frappe-researcher`): Explore the codebase, read Frappe framework documentation, find existing patterns. (Skills: `frappe-app-dev`, `frappe-doc-first-implementation`)
+- **Code (Server-Side)** (`frappe-server-dev`): Implement Python logic, server hooks, and queries. (Skills: `frappe-app-dev`, `code-style`)
+- **Code (Client-Side)** (`frappe-client-dev`): Implement JS client scripts, UI components, and forms. (Skills: `frappe-app-dev`, `ui-design`)
+- **Validate** (`frappe-reviewer`; `security-auditor` for the security part): Targeted validation against Frappe clean code principles, security rules, and audit checks. (Skills: `frappe-code-review`, `deep-app-audit`)
+- **Verify** (no named subagent): Run the tests on a local site and confirm the user-facing outcome without side effects. Report tests you could not run as "not run" (Hard Rule 3). (Skill: `frappe-app-dev/references/testing.md`)
+- **Issue Diagnosis / Triage** (no named subagent): When investigating bugs from reports or GitHub issues, extract objective facts and isolate reproduction before proposing a fix. (Skill: `fix-issue`)
 
 ### Quota-Saving Rules
 - Never spawn a subagent whose entire job can be done in a single tool call from the main conversation.
 - If a subagent errors out (e.g., quota exhaustion), absorb its remaining work inline instead of retrying.
-- Prefer `flash` model for research-only subagents; use `inherit` for coding subagents.
+- Use the fastest, lowest-cost model of your agent for research-only subagents, and the parent's model for coding subagents.

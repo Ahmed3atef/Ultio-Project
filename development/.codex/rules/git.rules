@@ -1,0 +1,9 @@
+# AGENTS.md: every git commit needs explicit user approval.
+# Codex hooks cannot ask the user, so this rule prompts instead (Claude Code and Antigravity use a hook).
+prefix_rule(
+    pattern = ["git", "commit"],
+    decision = "prompt",
+    justification = "AGENTS.md: commits need explicit user approval.",
+    match = ["git commit -m x"],
+    not_match = ["git commit-tree x"],
+)
