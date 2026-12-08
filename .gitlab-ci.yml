@@ -93,7 +93,7 @@ test-containers:
     - |
       READY=0
       for i in $(seq 1 30); do
-        if docker compose exec -T mariadb mysqladmin ping -h localhost -uroot -p123 --silent 2>/dev/null; then
+        if docker compose exec -T mariadb mariadb-admin ping -h localhost -uroot -p123 --silent 2>/dev/null; then
           echo "MariaDB is ready."
           READY=1
           break

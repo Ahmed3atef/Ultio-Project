@@ -72,19 +72,26 @@ for app in data.get("apps", []):
 PY
 }
 
-# is_site_frappe_v16 CONFIG_FILE — returns 0 if site uses Frappe v16, 1 otherwise.
-is_site_frappe_v16() {
-    local config_file="$1"
-    python3 - "$config_file" << 'PY'
+# Frappe major version this branch of the repository supports.
+SUPPORTED_FRAPPE_MAJOR="${SUPPORTED_FRAPPE_MAJOR:-16}"
+
+# is_site_unsupported_frappe CONFIG_FILE — returns 0 if the site pins frappe or
+# erpnext to a major version other than SUPPORTED_FRAPPE_MAJOR (for example
+# "v15.107.2" or "version-15"), 1 otherwise. Branches without a version, such as
+# "develop", count as supported.
+is_site_unsupported_frappe() {
+    python3 - "$1" "$SUPPORTED_FRAPPE_MAJOR" << 'PY'
 import json, re, sys
 
+supported = sys.argv[2]
 try:
     with open(sys.argv[1]) as f:
         data = json.load(f)
     for app in data.get("apps", []):
         if app.get("name") in ("frappe", "erpnext"):
             branch = (app.get("branch") or "").strip().lower()
-            if branch.startswith("v16") or branch.startswith("version-16") or re.match(r"^16(\.|$)", branch):
+            match = re.match(r"^(?:v|version-)?(\d+)(?:[.-]|$)", branch)
+            if match and match.group(1) != supported:
                 sys.exit(0)
 except Exception:
     pass

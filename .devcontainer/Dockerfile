@@ -1,4 +1,4 @@
-FROM docker.io/frappe/bench:v5.27.0
+FROM docker.io/frappe/bench:v5.31.1
 
 LABEL maintainer="Ultio Project"
 LABEL description="Extended Frappe Bench image with GitLab CLI, pre-commit, and devcontainer tooling"

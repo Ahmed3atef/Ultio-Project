@@ -65,7 +65,7 @@ jobs:
         run: |
           echo "==> Waiting for MariaDB..."
           timeout 60s bash -c '
-            until docker compose -f .devcontainer/docker-compose.yml exec -T mariadb mysqladmin ping -h localhost -uroot -p123 --silent 2>/dev/null; do
+            until docker compose -f .devcontainer/docker-compose.yml exec -T mariadb mariadb-admin ping -h localhost -uroot -p123 --silent 2>/dev/null; do
               echo "Waiting for MariaDB..."
               sleep 2
             done
