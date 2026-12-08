@@ -1,0 +1,55 @@
+name: branch-guard
+
+# Keeps version-16 work out of version-15. A pull request into version-15 fails
+# when it contains a commit that exists only on version-16, for example a
+# version-16 -> version-15 pull request, or a feature branch created from
+# version-16. Cherry-picked commits get new IDs, so backports still pass.
+# Pull requests into version-16 always pass, so version-15 can be merged forward.
+on:
+  pull_request:
+    # "edited" re-runs the check when the base branch of a pull request changes.
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - version-15
+      - version-16
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  block-v16-into-v15:
+    name: Block version-16 into version-15
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip pull requests into other branches
+        if: github.base_ref != 'version-15'
+        run: echo "Base branch is ${{ github.base_ref }}. Nothing to check."
+
+      - name: Checkout
+        if: github.base_ref == 'version-15'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Fail when the pull request contains version-16 commits
+        if: github.base_ref == 'version-15'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin \
+            +refs/heads/version-15:refs/remotes/origin/version-15 \
+            +refs/heads/version-16:refs/remotes/origin/version-16
+          leaked="$(comm -12 \
+            <(git rev-list origin/version-16 ^origin/version-15 | sort) \
+            <(git rev-list "$HEAD_SHA" ^origin/version-15 | sort))"
+          if [[ -n "$leaked" ]]; then
+            echo "::error::This pull request contains commits that exist only on version-16. Do not merge version-16 into version-15. Cherry-pick the fix onto a branch created from version-15 instead."
+            echo "$leaked" | xargs git log --no-walk --oneline
+            exit 1
+          fi
+          echo "No version-16 commits found."
