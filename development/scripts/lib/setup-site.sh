@@ -11,8 +11,8 @@
 #   {
 #     "site_name": "tutorial.localhost",
 #     "apps": [
-#       { "name": "frappe",  "branch": "v15.64.0" },
-#       { "name": "erpnext", "branch": "v15.64.0" }
+#       { "name": "frappe",  "branch": "v16.64.0" },
+#       { "name": "erpnext", "branch": "v16.62.0" }
 #     ]
 #   }
 
@@ -44,9 +44,9 @@ if [[ -z "$SITE_NAME" ]]; then
     exit 1
 fi
 
-if is_site_frappe_v16 "$CONFIG_FILE"; then
+if is_site_unsupported_frappe "$CONFIG_FILE"; then
     frappe_v="$(json_app_branch "$CONFIG_FILE" "frappe")"
-    log_err "Site '$SITE_NAME' uses Frappe version 16 (branch: ${frappe_v:-v16}), which is not supported on this version-15 branch."
+    log_err "Site '$SITE_NAME' uses Frappe branch '${frappe_v}', which is not supported on this version-${SUPPORTED_FRAPPE_MAJOR} branch."
     exit 1
 fi
 

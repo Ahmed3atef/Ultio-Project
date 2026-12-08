@@ -1,6 +1,6 @@
 # Ultio Project
 
-A modern, containerized development workspace for **Frappe v15** and **ERPNext v15** applications, powered by VS Code Dev Containers, automated multi-site orchestration, and modular management scripts.
+A modern, containerized development workspace for **Frappe v16** and **ERPNext v16** applications, powered by VS Code Dev Containers, automated multi-site orchestration, and modular management scripts.
 
 ---
 
@@ -35,9 +35,11 @@ cd /workspace/development
 bash installer.sh
 ```
 
-- **Bench Configuration**: Press `Enter` through the prompts to keep standard defaults (`frappe-bench`, `version-15`, `mariadb`, admin password `admin`).
+- **Bench Configuration**: Press `Enter` through the prompts to keep standard defaults (`frappe-bench`, `version-16`, `mariadb`, admin password `admin`).
 - **Site Mode**: Select your target site (e.g. `tutorial.json` or `clean.localhost`).
 - The installer automatically initializes the bench, fetches Git repositories, creates the site in MariaDB, executes automated headless setup, runs migrations, and compiles frontend assets.
+
+> **Moving from `version-15`:** this branch runs Frappe 16, which needs Python 3.14, Node 24 and MariaDB 11.8. The installer skips `bench init` when `development/frappe-bench` already exists, so a bench left from `version-15` is kept as it is. Use a separate clone of this repository for `version-16`, or move the old `frappe-bench` folder away before you run the installer. Then rebuild the Dev Container (**Dev Containers: Rebuild Container**) to get the new image. The database uses its own `mariadb-v16-data` volume, so your `version-15` sites stay untouched.
 
 ### 3. Access Your Site
 
@@ -107,7 +109,7 @@ frappe-bench/env/bin/python scripts/run_tests.py --site tutorial.localhost \
 ```
 
 - New benches allow tests on all sites. For an older bench, `run_tests.py` turns on `allow_tests` for the selected site.
-- On Frappe 15, the script adds `--skip-test-records`, so the run does not create test records. Frappe 16 does not have this option.
+- Frappe 16 removed the `--skip-test-records` option, so the script does not pass it, and the run creates test records. On a Frappe 15 bench, the script adds it.
 - The **Testing** panel (beaker icon) is off, because Frappe tests need `bench run-tests` to connect to a site.
 
 ---
@@ -149,9 +151,9 @@ The installer script (`development/installer.sh`) is the primary setup orchestra
 When `frappe-bench` does not exist, the installer prompts for:
 - **Bench directory name** (Default: `frappe-bench`): Local folder under `/workspace/development`.
 - **Frappe git URL** (Default: `https://github.com/frappe/frappe`): Repository source for Frappe framework.
-- **Frappe branch** (Default: `version-15`): Target branch initialized by `bench init`.
-- **Python version** (Optional): Specific `pyenv` Python version override.
-- **Node version** (Optional): Specific `nvm` Node version override.
+- **Frappe branch** (Default: `version-16`): Target branch initialized by `bench init`.
+- **Python version** (Optional): Specific `pyenv` Python version override. Frappe 16 needs Python 3.14, which is the image default.
+- **Node version** (Optional): Specific `nvm` Node version override. Frappe 16 needs Node 24 or newer, which is the image default.
 - **Verbose bench init** (Default: `no`): Toggles detailed `bench init --verbose` logging.
 - **Database type** (Default: `mariadb`): Select between `mariadb` and `postgresql`.
 - **Site Administrator password** (Default: `admin`): Root desk password.
@@ -469,8 +471,8 @@ Configured through `.devcontainer/docker-compose.yml`:
 
 | Service | Image | Internal Host | Ports | Credentials / Configuration |
 |---|---|---|---|---|
-| **Frappe Bench** | Custom (`.devcontainer/Dockerfile` based on `frappe/bench:v5.27.0`) | `frappe` | `8000-8005`, `9000-9005` | Pre-configured with `glab`, `pre-commit`, Git HTTP tuning, SSH signing, and AI extensions |
-| **MariaDB** | `mariadb:10.6` | `mariadb` | `3306` | Root user: `root`, Password: `123` |
+| **Frappe Bench** | Custom (`.devcontainer/Dockerfile` based on `frappe/bench:v5.31.1`, with Python 3.14 and Node 24) | `frappe` | `8000-8005`, `9000-9005` | Pre-configured with `glab`, `pre-commit`, Git HTTP tuning, SSH signing, and AI extensions |
+| **MariaDB** | `mariadb:11.8` | `mariadb` | `3306` | Root user: `root`, Password: `123`. Data in the `mariadb-v16-data` volume, separate from `version-15`. |
 | **Redis Cache** | `redis:alpine` | `redis-cache` | `6379` | `redis://redis-cache:6379` |
 | **Redis Queue** | `redis:alpine` | `redis-queue` | `6379` | `redis://redis-queue:6379` (Worker queues & Socket.IO) |
 
@@ -566,7 +568,7 @@ To start debugging:
 
 ## 📖 Official References
 
-- [Frappe Framework v15 Docs](https://frappeframework.com/docs/v15/user/en/)
+- [Frappe Framework Docs](https://docs.frappe.io/framework/user/en/introduction)
 - [ERPNext Documentation](https://docs.erpnext.com/)
-- [Frappe Bench CLI Reference](https://frappeframework.com/docs/v15/user/en/bench/frappe-commands)
+- [Frappe Bench CLI Reference](https://docs.frappe.io/framework/user/en/bench/frappe-commands)
 - [VS Code Dev Containers Documentation](https://code.visualstudio.com/docs/devcontainers/containers)

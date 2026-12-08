@@ -87,8 +87,8 @@ expand_remote_refs() {
 
     if [[ "$folder_name" == "frappe" || "$folder_name" == "erpnext" ]]; then
         local current_branch
-        current_branch="$(git -C "$app_dir" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "version-15")"
-        [[ "$current_branch" == "HEAD" ]] && current_branch="version-15"
+        current_branch="$(git -C "$app_dir" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "version-16")"
+        [[ "$current_branch" == "HEAD" ]] && current_branch="version-16"
 
         if [[ "$remote_refspec" == "+refs/heads/*:refs/remotes/${remote_name}/*" ]]; then
             log_info "Restricting refspec for $folder_name to $current_branch to prevent huge downloads"

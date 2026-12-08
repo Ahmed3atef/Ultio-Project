@@ -1,6 +1,6 @@
 services:
   mariadb:
-    image: docker.io/mariadb:10.6
+    image: docker.io/mariadb:11.8
     command:
       # Required Character Set and Collation for Frappe
       - --character-set-server=utf8mb4
@@ -21,7 +21,9 @@ services:
       MYSQL_ROOT_PASSWORD: 123
       MARIADB_AUTO_UPGRADE: 1
     volumes:
-      - mariadb-data:/var/lib/mysql
+      # Separate from version-15's mariadb-data volume: MariaDB 11.8 upgrades its data files,
+      # and the MariaDB 10.6 server on version-15 cannot read them afterwards.
+      - mariadb-v16-data:/var/lib/mysql
 
   # Enable PostgreSQL only if you use it, see development/README.md for more information.
   # postgresql:
@@ -56,7 +58,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: frappe-bench-custom:v5.27.0
+    image: frappe-bench-custom:v5.31.1
     command: sleep infinity
     environment:
       - SHELL=/bin/bash
@@ -101,7 +103,7 @@ services:
   #     - ..:/workspace:z,cached
   #   network_mode: "host"
 volumes:
-  mariadb-data:
+  mariadb-v16-data:
   claude-home:
   codex-home:
   gemini-home:

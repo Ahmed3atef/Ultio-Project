@@ -2,22 +2,22 @@
   "apps": [
     {
       "name": "frappe",
-      "branch": "version-15",
+      "branch": "version-16",
       "url": ""
     },
     {
       "name": "erpnext",
-      "branch": "version-15",
+      "branch": "version-16",
       "url": ""
     },
     {
       "name": "hrms",
-      "branch": "version-15",
+      "branch": "version-16",
       "url": ""
     },
     {
       "name": "lending",
-      "branch": "version-15",
+      "branch": "version-16",
       "url": ""
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "name": "wiki",
-      "branch": "v2.0.1",
+      "branch": "v3.7.0",
       "url": "https://github.com/frappe/wiki.git"
     },
     {

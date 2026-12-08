@@ -41,7 +41,7 @@ SITE_CONFIG_APP_MODE="install"
 
 BENCH_NAME="frappe-bench"
 FRAPPE_REPO="https://github.com/frappe/frappe"
-FRAPPE_BRANCH="version-15"
+FRAPPE_BRANCH="version-16"
 PY_VERSION=""
 NODE_VERSION=""
 DB_TYPE="mariadb"

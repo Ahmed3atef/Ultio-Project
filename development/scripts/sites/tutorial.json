@@ -15,15 +15,15 @@
   "apps": [
     {
       "name": "frappe",
-      "branch": "v15.107.2"
+      "branch": "v16.64.0"
     },
     {
       "name": "erpnext",
-      "branch": "v15.107.0"
+      "branch": "v16.62.0"
     },
     {
       "name": "hrms",
-      "branch": "v15.50.0"
+      "branch": "v16.60.2"
     },
     {
       "name": "airplane_mode",
