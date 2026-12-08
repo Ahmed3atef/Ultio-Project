@@ -6,13 +6,13 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
-      - develop
+      - version-16
       - version-15
       - main
   # Also validate the protected branches after a merge lands.
   push:
     branches:
-      - develop
+      - version-16
       - version-15
       - main
   workflow_dispatch:
