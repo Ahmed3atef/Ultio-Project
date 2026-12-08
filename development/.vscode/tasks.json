@@ -40,7 +40,7 @@
       "id": "testApp",
       "type": "promptString",
       "description": "App",
-      "default": "handover"
+      "default": "airplane_mode"
     }
   ]
 }

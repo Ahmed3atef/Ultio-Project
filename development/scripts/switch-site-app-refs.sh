@@ -7,8 +7,8 @@
 #
 # Usage:
 #   bash scripts/switch-site-app-refs.sh
-#   bash scripts/switch-site-app-refs.sh aljar
-#   BENCH_DIR=/path/to/frappe-bench bash scripts/switch-site-app-refs.sh scripts/sites/aljar.json
+#   bash scripts/switch-site-app-refs.sh tutorial
+#   BENCH_DIR=/path/to/frappe-bench bash scripts/switch-site-app-refs.sh scripts/sites/tutorial.json
 # ─────────────────────────────────────────────────────────────────────────────
 
 set -euo pipefail

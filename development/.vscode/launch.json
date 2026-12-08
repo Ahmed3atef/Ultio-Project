@@ -99,13 +99,13 @@
       "id": "testModule",
       "type": "promptString",
       "description": "Test module",
-      "default": "handover.tests.test_unit_collection"
+      "default": ""
     },
     {
       "id": "testApp",
       "type": "promptString",
       "description": "App",
-      "default": "handover"
+      "default": "airplane_mode"
     }
   ],
   "compounds": [

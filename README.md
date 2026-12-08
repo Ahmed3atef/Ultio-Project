@@ -36,14 +36,14 @@ bash installer.sh
 ```
 
 - **Bench Configuration**: Press `Enter` through the prompts to keep standard defaults (`frappe-bench`, `version-15`, `mariadb`, admin password `admin`).
-- **Site Mode**: Select your target site (e.g. `coverage.json`, `alqamzi.json`, or `clean.localhost`).
+- **Site Mode**: Select your target site (e.g. `tutorial.json` or `clean.localhost`).
 - The installer automatically initializes the bench, fetches Git repositories, creates the site in MariaDB, executes automated headless setup, runs migrations, and compiles frontend assets.
 
 ### 3. Access Your Site
 
 When `bench start` is running:
 
-- **Browser URL**: `http://<site-name>:8000` (e.g. `http://coverage.localhost:8000` or `http://alqamzi.localhost:8000`)
+- **Browser URL**: `http://<site-name>:8000` (e.g. `http://tutorial.localhost:8000`)
 - **Username**: `Administrator`
 - **Password**: `admin` (or the password configured during setup)
 
@@ -99,11 +99,11 @@ Run these inside `/workspace/development`:
 
 ```bash
 # Select the site from a list
-frappe-bench/env/bin/python scripts/run_tests.py --app handover
+frappe-bench/env/bin/python scripts/run_tests.py --app airplane_mode
 
 # Run one test of one module on one site
-frappe-bench/env/bin/python scripts/run_tests.py --site alqamzi.localhost \
-  --module handover.tests.test_unit_collection --test test_zero_unit_selling_value_is_zero_percent
+frappe-bench/env/bin/python scripts/run_tests.py --site tutorial.localhost \
+  --module <app>.<module>.doctype.<doctype>.test_<doctype> --test <test_name>
 ```
 
 - New benches allow tests on all sites. For an older bench, `run_tests.py` turns on `allow_tests` for the selected site.
@@ -207,20 +207,20 @@ Pass a site profile name, JSON file name, or explicit file path:
 
 ```bash
 # Pass config name directly
-bash scripts/switch-site-app-refs.sh alqamzi
+bash scripts/switch-site-app-refs.sh tutorial
 
 # Pass filename with extension
-bash scripts/switch-site-app-refs.sh aljar.json
+bash scripts/switch-site-app-refs.sh tutorial.json
 
 # Pass relative or absolute file path
-bash scripts/switch-site-app-refs.sh scripts/sites/coverage.json
+bash scripts/switch-site-app-refs.sh scripts/sites/tutorial.json
 ```
 
 #### Option C: Custom Bench Directory
 Override the target bench via `BENCH_DIR`:
 
 ```bash
-BENCH_DIR=/path/to/custom-bench bash scripts/switch-site-app-refs.sh alqamzi
+BENCH_DIR=/path/to/custom-bench bash scripts/switch-site-app-refs.sh tutorial
 ```
 
 ### Interactive Runtime Prompts
@@ -296,7 +296,7 @@ To create two Merge Requests (one targeting `develop` and one targeting `main`) 
 #### Step 1: Make sure you are in the app folder and push your branches
 First, navigate to your app directory:
 ```bash
-cd /workspace/development/frappe-bench/apps/handover
+cd /workspace/development/frappe-bench/apps/<app-name>
 ```
 
 Make sure both branches are pushed to GitLab:
@@ -457,24 +457,9 @@ Each JSON file in `development/scripts/sites/` defines a site name, setup wizard
 
 | Config File | Site Name | Included Custom Applications |
 |---|---|---|
-| `aljar.json` | `aljar.localhost` | `erp_fabrica`, `hr_fabrica`, `fabrica_accounting`, `crm_integration`, `aljar_system`, `fabrica_loans`, `learning_center` |
-| `alqamzi.json` | `alqamzi.localhost` | `erp_fabrica`, `hr_fabrica`, `fabrica_accounting`, `alqamzi_system`, `fabrica_factoring`, `fabrica_leasing`, `child_table_pagination`, `fabrica_loans`, `learning_center` |
-| `biography.json` | `biography.localhost` | `erp_fabrica`, `fabrica_accounting`, `crm_integration`, `biography_erp`, `fabrica_loans`, `learning_center` |
-| `coverage.json` | `coverage.localhost` | `persona`, `erp_fabrica`, `fabrica_pos_awesome`, `coverage_erp`, `learning_center` |
-| `egyproperty.json` | `egyproperty.localhost` | `alerts`, `zk_bio_device`, `sip_calls`, `insights`, `text_to_filters`, `egyproperty`, `realestate_crm`, `persona`, `fabrica_loans` |
-| `el_masria.json` | `el_masria.localhost` | `erp_fabrica`, `hr_fabrica`, `bio_time_software`, `salary_tax_eg`, `elmasria_erp`, `fabrica_loans`, `learning_center` |
-| `fabrica.json` | `fabrica.localhost` | `erp_fabrica`, `fabrica_system`, `print_designer`, `hr_fabrica`, `fabrica_pm`, `learning_center` |
-| `imarrae.json` | `imarrae.localhost` | `erp_fabrica`, `salary_tax_eg`, `zk_bio_device`, `crm_integration`, `imarrae_system`, `fabrica_loans`, `learning_center` |
-| `kunouz.json` | `kunouz.localhost` | `erp_fabrica`, `hr_fabrica`, `bio_time_software`, `kunouz_erp`, `fabrica_loans`, `learning_center` |
-| `saoud.json` | `saoud.localhost` | `erp_fabrica`, `hr_fabrica`, `crm_integration`, `saoudurban_erp`, `fabrica_loans`, `learning_center` |
-| `standard_fabrica_erp.json` | `standard_fabrica_erp.localhost` | Standard Fabrica baseline (`fabrica_accounting`, `fabrica_construction`, `crm_integration`, `fabrica_loans`) |
 | `tutorial.json` | `tutorial.localhost` | Lightweight learning sandbox (`airplane_mode`, `commit`) |
-| `uc.json` | `uc.localhost` | `erp_fabrica`, `hr_fabrica`, `bio_time_software`, `ucdevelopement_system`, `fabrica_loans`, `learning_center` |
-| `vie_communities.json` | `vie_communities.localhost` | `erp_fabrica`, `hr_fabrica`, `vie_system`, `fabrica_loans`, `learning_center` |
 
-*`fabrica_loans` needs `alqamzi_system` or `fabrica_accounting`, so `coverage`, `fabrica`, and `tutorial` do not include it.*
-
-*Standard sites conclude with the maintenance stack:* `handover` (`develop`) → `wiki` (`v2.0.1`) → `documentation_upkeep_client` (`develop`) → `commit` (`main`) → `fabrica_commit` (`main`).
+*Add your own profile by copying `tutorial.json` and listing the apps (from `scripts/apps/apps.json`) and branches you need.*
 
 ---
 
