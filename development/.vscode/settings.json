@@ -1,5 +1,10 @@
 {
   "python.defaultInterpreterPath": "${workspaceFolder}/frappe-bench/env/bin/python",
+  "python.terminal.activateEnvironment": false,
+  "python.terminal.activateEnvInCurrentTerminal": false,
+  "python-envs.terminal.autoActivationType": "off",
+  "python.testing.pytestEnabled": false,
+  "python.testing.unittestEnabled": false,
   "git.repositoryScanMaxDepth": 5,
   "files.watcherExclude": {
     // --- Node modules ---

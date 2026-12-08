@@ -17,6 +17,30 @@
         "showReuseMessage": false,
         "close": true
       }
+    },
+    {
+      "label": "Frappe: test current file",
+      "type": "shell",
+      "command": "${workspaceFolder}/frappe-bench/env/bin/python",
+      "args": ["${workspaceFolder}/scripts/run_tests.py", "--file", "${file}"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Frappe: test app",
+      "type": "shell",
+      "command": "${workspaceFolder}/frappe-bench/env/bin/python",
+      "args": ["${workspaceFolder}/scripts/run_tests.py", "--app", "${input:testApp}"],
+      "group": "test",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "testApp",
+      "type": "promptString",
+      "description": "App",
+      "default": "handover"
     }
   ]
 }

@@ -85,6 +85,25 @@ for app in data.get("apps", []):
 PY
 }
 
+is_site_frappe_v16() {
+    python3 - "$1" << 'PY'
+import json, re, sys
+
+try:
+    with open(sys.argv[1]) as f:
+        data = json.load(f)
+    for app in data.get("apps", []):
+        if app.get("name") in ("frappe", "erpnext"):
+            branch = (app.get("branch") or "").strip().lower()
+            if branch.startswith("v16") or branch.startswith("version-16") or re.match(r"^16(\.|$)", branch):
+                sys.exit(0)
+except Exception:
+    pass
+
+sys.exit(1)
+PY
+}
+
 resolve_config_from_input() {
     local input="$1"
 
@@ -139,6 +158,9 @@ choose_config() {
 
     for config in "$SITES_DIR"/*.json; do
         [[ -f "$config" ]] || continue
+        if is_site_frappe_v16 "$config"; then
+            continue
+        fi
         configs+=("$config")
     done
 
@@ -273,6 +295,11 @@ main() {
         fi
     else
         CONFIG_FILE="$(choose_config)"
+    fi
+
+    if is_site_frappe_v16 "$CONFIG_FILE"; then
+        log_err "Site '$(basename "$CONFIG_FILE")' uses Frappe version 16, which is not supported on this version-15 branch."
+        exit 1
     fi
 
     SITE_NAME="$(json_field "site_name")"

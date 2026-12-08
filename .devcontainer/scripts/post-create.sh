@@ -11,12 +11,20 @@ else
     echo "pre-commit is installed: $(pre-commit --version)"
 fi
 
-# 2. Check Git platform CLI tools (glab & gh)
-if command -v glab >/dev/null 2>&1; then
-    echo "GitLab CLI is available: $(glab --version | head -n 1)"
-fi
-if command -v gh >/dev/null 2>&1; then
-    echo "GitHub CLI is available: $(gh --version | head -n 1)"
+# 2. Copy the Git identity (user.name, user.email) from the mounted host .gitconfig
+HOST_GITCONFIG="/home/frappe/.gitconfig.host"
+if [ -f "$HOST_GITCONFIG" ]; then
+    for KEY in user.name user.email; do
+        VALUE="$(git config --file "$HOST_GITCONFIG" --get "$KEY" || true)"
+        if [ -n "$VALUE" ]; then
+            git config --global "$KEY" "$VALUE"
+            echo "Copied $KEY from host .gitconfig: $VALUE"
+        else
+            echo "Note: $KEY is not set in host .gitconfig."
+        fi
+    done
+else
+    echo "Note: $HOST_GITCONFIG not found. Set user.name and user.email with git config --global."
 fi
 
 # 3. Configure SSH commit signing and allowed_signers if the key is mounted
@@ -40,6 +48,14 @@ if [ -f "$SSH_KEY_PUB" ]; then
     fi
 else
     echo "Note: $SSH_KEY_PUB not found. Skipping SSH commit signing configuration."
+fi
+
+# 4. Install agent skills and render subagent roles for Claude Code, Codex and Antigravity
+SKILLS_SCRIPT="/workspace/development/.agents/sync.sh"
+if [ -f "$SKILLS_SCRIPT" ]; then
+    bash "$SKILLS_SCRIPT" restore || echo "Warning: skills restore failed. Run 'bash .agents/sync.sh restore' later."
+else
+    echo "Note: $SKILLS_SCRIPT not found. Skipping agent skills."
 fi
 
 echo "==> Dev Container postCreate setup completed."

@@ -22,6 +22,8 @@ APPS_CONFIG="${1:-$SCRIPT_DIR/../apps/apps.json}"
 BENCH_DIR="${BENCH_DIR:-/workspace/development/frappe-bench}"
 APPS_DIR="$BENCH_DIR/apps"
 APPS_TXT="$BENCH_DIR/sites/apps.txt"
+STATIC_CONSTRAINTS="$SCRIPT_DIR/../constraints.txt"
+CONSTRAINTS_FILE="/tmp/frappe-bench-constraints.txt"
 
 if [[ ! -f "$APPS_CONFIG" ]]; then
     log_err "Apps JSON not found: $APPS_CONFIG"
@@ -105,17 +107,79 @@ expand_remote_refs() {
     log_ok "All branches and tags fetched for $folder_name"
 }
 
+# generate_constraints — extracts direct URL requirements from apps & static baseline.
+generate_constraints() {
+    python3 - "$STATIC_CONSTRAINTS" "$APPS_DIR" "$CONSTRAINTS_FILE" << 'PY'
+import sys, os, glob, re
+
+static_file, apps_dir, out_file = sys.argv[1], sys.argv[2], sys.argv[3]
+constraints = set()
+
+# 1. Read static baseline if available
+if os.path.isfile(static_file):
+    with open(static_file, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                constraints.add(line)
+
+# 2. Dynamically extract direct URL requirements from all bench apps
+url_pattern = re.compile(r"""^\s*["']?([a-zA-Z0-9_.\-]+(?:\s*\[[^\]]+\])?\s*@\s*[^"'#\r\n]+)""")
+
+for toml_path in glob.glob(os.path.join(apps_dir, "*/pyproject.toml")):
+    try:
+        with open(toml_path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if "@" in line and not line.strip().startswith("#"):
+                    m = url_pattern.search(line.strip().rstrip(","))
+                    if m:
+                        constraints.add(m.group(1).strip().strip("\"'").rstrip(","))
+    except Exception:
+        pass
+
+for req_path in glob.glob(os.path.join(apps_dir, "*/requirements.txt")):
+    try:
+        with open(req_path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if "@" in line and not line.strip().startswith("#"):
+                    m = url_pattern.search(line.strip())
+                    if m:
+                        constraints.add(m.group(1).strip().strip("\"'").rstrip(","))
+    except Exception:
+        pass
+
+# 3. Write consolidated constraints file
+os.makedirs(os.path.dirname(os.path.abspath(out_file)), exist_ok=True)
+with open(out_file, "w", encoding="utf-8") as f:
+    for c in sorted(constraints):
+        f.write(c + "\n")
+PY
+}
+
 # register_app_in_bench FOLDER_NAME — install the app and add it to apps.txt.
 register_app_in_bench() {
     local folder_name="$1"
     local app_path="$BENCH_DIR/apps/$folder_name"
 
+    generate_constraints
+
+    local constraint_arg=()
+    if [[ -s "$CONSTRAINTS_FILE" ]]; then
+        constraint_arg=(--constraint "$CONSTRAINTS_FILE")
+    fi
+
     log_info "Installing $folder_name into bench (uv)..."
-    uv pip install --python "$BENCH_DIR/env/bin/python" --editable "$app_path" --no-deps
+    if ! uv pip install --python "$BENCH_DIR/env/bin/python" --editable "$app_path" "${constraint_arg[@]}"; then
+        log_info "uv install failed for $folder_name, falling back to standard pip..."
+        "$BENCH_DIR/env/bin/pip" install --editable "$app_path"
+    fi
 
     if [[ -f "$app_path/requirements.txt" ]]; then
         log_info "Installing $folder_name requirements (uv)..."
-        uv pip install --python "$BENCH_DIR/env/bin/python" --requirement "$app_path/requirements.txt" --no-deps
+        if ! uv pip install --python "$BENCH_DIR/env/bin/python" --requirement "$app_path/requirements.txt" "${constraint_arg[@]}"; then
+            log_info "uv requirements install failed for $folder_name, falling back to standard pip..."
+            "$BENCH_DIR/env/bin/pip" install --requirement "$app_path/requirements.txt"
+        fi
     fi
 
     if grep -qx "$folder_name" "$APPS_TXT" 2>/dev/null; then
@@ -147,11 +211,11 @@ install_by_name() {
     local app_dir="$APPS_DIR/$app_name"
 
     if [[ -n "$branch" ]]; then
-        log_info "Running: bench get-app $app_name --branch $branch --resolve-deps"
-        bench get-app "$app_name" --branch "$branch" --resolve-deps
+        log_info "Running: bench get-app $app_name --branch $branch"
+        bench get-app "$app_name" --branch "$branch"
     else
-        log_info "Running: bench get-app $app_name --resolve-deps"
-        bench get-app "$app_name" --resolve-deps
+        log_info "Running: bench get-app $app_name"
+        bench get-app "$app_name"
     fi
 
     log_info "Expanding refspec to fetch all branches and tags..."

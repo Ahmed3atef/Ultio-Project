@@ -72,6 +72,27 @@ for app in data.get("apps", []):
 PY
 }
 
+# is_site_frappe_v16 CONFIG_FILE — returns 0 if site uses Frappe v16, 1 otherwise.
+is_site_frappe_v16() {
+    local config_file="$1"
+    python3 - "$config_file" << 'PY'
+import json, re, sys
+
+try:
+    with open(sys.argv[1]) as f:
+        data = json.load(f)
+    for app in data.get("apps", []):
+        if app.get("name") in ("frappe", "erpnext"):
+            branch = (app.get("branch") or "").strip().lower()
+            if branch.startswith("v16") or branch.startswith("version-16") or re.match(r"^16(\.|$)", branch):
+                sys.exit(0)
+except Exception:
+    pass
+
+sys.exit(1)
+PY
+}
+
 # json_setup_args CONFIG_FILE — prints the wizard args JSON (a list) for the
 # automated initial setup. fy dates are derived from the country like the
 # erpnext wizard does; demo data is enabled (setup_demo=1).

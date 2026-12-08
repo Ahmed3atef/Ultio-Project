@@ -44,6 +44,9 @@ site_config_rows() {
 
     for config in "$SITES_DIR"/*.json; do
         [[ -f "$config" ]] || continue
+        if is_site_frappe_v16 "$config"; then
+            continue
+        fi
         printf "%2d) %s\n" "$index" "$(basename "$config")"
         index=$((index + 1))
     done
@@ -61,6 +64,9 @@ choose_site_configs() {
 
     for config in "$SITES_DIR"/*.json; do
         [[ -f "$config" ]] || continue
+        if is_site_frappe_v16 "$config"; then
+            continue
+        fi
         configs+=("$config")
     done
 

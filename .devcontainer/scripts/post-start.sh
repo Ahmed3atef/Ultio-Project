@@ -18,3 +18,10 @@ if [ -f "$SSH_KEY" ] && ! ssh-keygen -y -P "" -f "$SSH_KEY" >/dev/null 2>&1; the
 else
     echo "SSH key not found or not passphrase-protected - skipping ssh-agent setup."
 fi
+
+# Keep agent skills current: once a day (and after skills-lock.json changes) install the locked skills,
+# then move them to the latest upstream commit. Offline starts keep the installed skills.
+SKILLS_SCRIPT="/workspace/development/.agents/sync.sh"
+if [ -f "$SKILLS_SCRIPT" ]; then
+    bash "$SKILLS_SCRIPT" daily || echo "Warning: skills update failed. Run 'bash .agents/sync.sh daily' later."
+fi

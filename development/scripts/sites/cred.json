@@ -1,0 +1,85 @@
+{
+  "site_name": "cred.localhost",
+  "setup": {
+    "language": "English",
+    "country": "Egypt",
+    "currency": "EGP",
+    "timezone": "Africa/Cairo",
+    "full_name": "Admin",
+    "email": "admin@cred.com",
+    "password": "admin",
+    "company_name": "CRED",
+    "company_abbr": "CRED",
+    "chart_of_accounts": "Standard"
+  },
+  "apps": [
+    {
+      "name": "frappe",
+      "branch": "v15.64.0"
+    },
+    {
+      "name": "erpnext",
+      "branch": "v15.64.0"
+    },
+    {
+      "name": "hrms",
+      "branch": "v15.47.1"
+    },
+    {
+      "name": "erp_fabrica",
+      "branch": "stage"
+    },
+    {
+      "name": "hr_fabrica",
+      "branch": "develop"
+    },
+    {
+      "name": "lending",
+      "branch": "HEAD"
+    },
+    {
+      "name": "salary_tax_eg",
+      "branch": "develop"
+    },
+    {
+      "name": "fabrica_accounting",
+      "branch": "develop"
+    },
+    {
+      "name": "fabrica_construction",
+      "branch": "HEAD"
+    },
+    {
+      "name": "crm_integration",
+      "branch": "HEAD"
+    },
+    {
+      "name": "fabrica_loans",
+      "branch": "develop"
+    },
+    {
+      "name": "fabrica_pwa",
+      "branch": "HEAD"
+    },
+    {
+      "name": "document_management_system",
+      "branch": "main"
+    },
+    {
+      "name": "zk_bio_device",
+      "branch": "HEAD"
+    },
+    {
+      "name": "learning_center",
+      "branch": "HEAD"
+    },
+    {
+      "name": "cred_system",
+      "branch": "develop"
+    },
+    {
+      "name": "fabrica_saw_connector",
+      "branch": "develop"
+    }
+  ]
+}

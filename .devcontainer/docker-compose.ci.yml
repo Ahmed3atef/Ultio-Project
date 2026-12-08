@@ -1,0 +1,10 @@
+# CI-only overrides, applied on top of docker-compose.yml via COMPOSE_FILE.
+# - No host port publishing: avoids clashes between concurrent pipelines
+#   sharing the same Docker daemon.
+# - No ${HOME}/.ssh mount: with a host-mounted Docker socket that would mount
+#   the runner host's SSH keys into the test container.
+services:
+  frappe:
+    ports: !reset []
+    volumes: !override
+      - ..:/workspace:cached
