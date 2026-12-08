@@ -5,11 +5,11 @@
 #   BENCH_DIR=/path/to/bench \
 #   DB_TYPE=mariadb \
 #   ADMIN_PASSWORD=admin \
-#   bash setup-site.sh /path/to/sites/aljar.json
+#   bash setup-site.sh /path/to/sites/tutorial.json
 #
 # JSON format:
 #   {
-#     "site_name": "aljar.localhost",
+#     "site_name": "tutorial.localhost",
 #     "apps": [
 #       { "name": "frappe",  "branch": "v15.64.0" },
 #       { "name": "erpnext", "branch": "v15.64.0" }

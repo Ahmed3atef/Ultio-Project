@@ -66,12 +66,12 @@ These principles apply to new and changed code only. They never justify refactor
 - Open/closed: extend standard behavior through hooks (`doc_events`, `override_doctype_class`, `override_whitelisted_methods`, `doctype_js`, custom app hooks), never by editing core or another app.
 - Liskov substitution: an override keeps the parent's method signature and return type and calls `super()`. Extend a returned collection (for example `get_valid_reference_doctypes()`); do not replace it.
 - Interface segregation: a whitelisted method does one action and takes only the arguments it needs.
-- Dependency inversion: when an app supports more than one accounting backend (`alqamzi_system`, `fabrica_accounting`), depend on a shared base class or compat function, and select the concrete class in one place (see `fabrica_factoring/overrides/backend.py`, `fabrica_leasing/utils/payment_request_compat.py`).
+- Dependency inversion: when an app supports more than one backend app, depend on a shared base class or compat function, and select the concrete class in one place (for example an `overrides/backend.py` or `utils/*_compat.py` module).
 
 ### Design Patterns
 Use a pattern only when it removes real duplication or coupling. Do not add an abstraction for a single use.
 - Template method: the Frappe lifecycle (`validate`, `before_submit`, `on_submit`, ...) is the template. Put logic in the correct hook; never call lifecycle methods by hand.
-- Mixin or abstract base: share behavior across controllers with a mixin or `ABC` base placed before the concrete parent, for example `class AlqamziFactoringPaymentEntry(AbstractFactoringPaymentEntry, AlqamziPaymentEntry)`.
+- Mixin or abstract base: share behavior across controllers with a mixin or `ABC` base placed before the concrete parent, for example `class CustomPaymentEntry(AbstractPaymentEntryMixin, PaymentEntry)`.
 - Strategy or registry: when behavior depends on a type (reference doctype, entry type, backend), map the type to a handler in a dict or a custom hook read with `frappe.get_hooks()`, instead of a long `if/elif` chain.
 - Adapter: keep schema differences between apps in one compat module; callers do not call `meta.has_field()` themselves.
 
