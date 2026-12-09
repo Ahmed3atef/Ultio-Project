@@ -17,7 +17,8 @@
         "anthropic.claude-code",
         "bierner.markdown-mermaid",
         "AbacusAI.abacusai-agent",
-        "ms-python.vscode-pylance"
+        "ms-python.vscode-pylance",
+        "bruno-api-client.bruno"
       ],
       "settings": {
         "python.languageServer": "Pylance",
