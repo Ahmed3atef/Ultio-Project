@@ -10,7 +10,9 @@
 #                          site scripts can checkout any configured ref.
 #   - url set           -> clone the repo (default branch), uv-install it,
 #                          register it in sites/apps.txt, then fetch all refs.
-#   - folder already exists -> only fix the refspec and fetch all refs.
+#   - registered folder -> only fix the refspec and fetch all refs.
+#   - conflicting dependencies -> skip installation and continue with the next app.
+#   - "frappe_app": false   -> clone/fetch only; skip uv-install and apps.txt.
 
 set -euo pipefail
 
@@ -22,8 +24,10 @@ APPS_CONFIG="${1:-$SCRIPT_DIR/../apps/apps.json}"
 BENCH_DIR="${BENCH_DIR:-/workspace/development/frappe-bench}"
 APPS_DIR="$BENCH_DIR/apps"
 APPS_TXT="$BENCH_DIR/sites/apps.txt"
+declare -A SKIPPED_APPS=()
 STATIC_CONSTRAINTS="$SCRIPT_DIR/../constraints.txt"
-CONSTRAINTS_FILE="/tmp/frappe-bench-constraints.txt"
+CONSTRAINTS_FILE="$(mktemp /tmp/frappe-bench-constraints.XXXXXX)"
+trap 'unlink "$CONSTRAINTS_FILE"' EXIT
 
 if [[ ! -f "$APPS_CONFIG" ]]; then
     log_err "Apps JSON not found: $APPS_CONFIG"
@@ -35,7 +39,7 @@ cd "$BENCH_DIR"
 
 # ── Config reader ─────────────────────────────────────────────────────────────
 
-# app_rows — prints "name\x1fbranch\x1furl" for every entry (empty fields kept).
+# app_rows — prints "name\x1fbranch\x1furl\x1ffrappe_app" for every entry (empty fields kept).
 app_rows() {
     python3 - "$APPS_CONFIG" << 'PY'
 import json
@@ -48,7 +52,8 @@ for app in apps:
     name = app.get("name") or ""
     branch = app.get("branch") or ""
     url = app.get("url") or app.get("repo_url") or ""
-    print("\x1f".join([name, branch, url]))
+    frappe_app = "0" if app.get("frappe_app") is False else "1"
+    print("\x1f".join([name, branch, url, frappe_app]))
 PY
 }
 
@@ -103,11 +108,11 @@ expand_remote_refs() {
         fi
     fi
 
-    git -C "$app_dir" fetch "$remote_name" --tags --depth=1
+    git_with_retry -C "$app_dir" fetch "$remote_name" --tags --depth=1 >&2
     log_ok "All branches and tags fetched for $folder_name"
 }
 
-# generate_constraints — extracts direct URL requirements from apps & static baseline.
+# Keep direct URL requirements and protect packages already in the shared environment.
 generate_constraints() {
     python3 - "$STATIC_CONSTRAINTS" "$APPS_DIR" "$CONSTRAINTS_FILE" << 'PY'
 import sys, os, glob, re
@@ -154,36 +159,51 @@ with open(out_file, "w", encoding="utf-8") as f:
     for c in sorted(constraints):
         f.write(c + "\n")
 PY
+    uv pip list --python "$BENCH_DIR/env/bin/python" --format freeze >> "$CONSTRAINTS_FILE"
 }
 
 # register_app_in_bench FOLDER_NAME — install the app and add it to apps.txt.
 register_app_in_bench() {
     local folder_name="$1"
     local app_path="$BENCH_DIR/apps/$folder_name"
+    local registered=false
 
-    generate_constraints
-
-    local constraint_arg=()
-    if [[ -s "$CONSTRAINTS_FILE" ]]; then
-        constraint_arg=(--constraint "$CONSTRAINTS_FILE")
-    fi
-
-    log_info "Installing $folder_name into bench (uv)..."
-    if ! uv pip install --python "$BENCH_DIR/env/bin/python" --editable "$app_path" "${constraint_arg[@]}"; then
-        log_info "uv install failed for $folder_name, falling back to standard pip..."
-        "$BENCH_DIR/env/bin/pip" install --editable "$app_path"
-    fi
-
-    if [[ -f "$app_path/requirements.txt" ]]; then
-        log_info "Installing $folder_name requirements (uv)..."
-        if ! uv pip install --python "$BENCH_DIR/env/bin/python" --requirement "$app_path/requirements.txt" "${constraint_arg[@]}"; then
-            log_info "uv requirements install failed for $folder_name, falling back to standard pip..."
-            "$BENCH_DIR/env/bin/pip" install --requirement "$app_path/requirements.txt"
+    # Bench can rebuild apps.txt from cloned folders after a failed install.
+    if grep -Fxq "$folder_name" "$APPS_TXT" 2>/dev/null; then
+        registered=true
+        if uv pip show --quiet --python "$BENCH_DIR/env/bin/python" "$folder_name"; then
+            log_info "'$folder_name' already registered. Skipping Python installation."
+            return
         fi
     fi
 
-    if grep -qx "$folder_name" "$APPS_TXT" 2>/dev/null; then
-        log_info "'$folder_name' already in apps.txt. Skipping."
+    generate_constraints
+
+    local install_args=(
+        --python "$BENCH_DIR/env/bin/python"
+        --constraint "$CONSTRAINTS_FILE"
+        --editable "$app_path"
+    )
+    if [[ -f "$app_path/requirements.txt" ]]; then
+        install_args+=(--requirement "$app_path/requirements.txt")
+    fi
+
+    log_info "Checking dependencies for $folder_name..."
+    local check_output
+    if ! check_output="$(uv pip install --dry-run "${install_args[@]}" 2>&1)"; then
+        printf '%s\n' "$check_output" >&2
+        if [[ "$check_output" == *"No solution found when resolving dependencies"* ]]; then
+            log_info "Skipping $folder_name due to a dependency conflict."
+            SKIPPED_APPS["$folder_name"]=1
+            return
+        fi
+        log_err "Dependency check failed for $folder_name. Stopping before installation."
+        exit 1
+    fi
+
+    uv pip install "${install_args[@]}"
+
+    if [[ "$registered" == true ]]; then
         return
     fi
 
@@ -196,50 +216,28 @@ register_app_in_bench() {
 
 # ── Install paths ─────────────────────────────────────────────────────────────
 
-fetch_existing_app() {
-    local app_dir="$1"
-    local folder_name="$2"
-
-    log_info "App '$folder_name' already exists. Registering it and fetching all branches/tags..."
-    register_app_in_bench "$folder_name"
-    expand_remote_refs "$app_dir" "$folder_name"
-}
-
 install_by_name() {
     local app_name="$1"
     local branch="$2"
     local app_dir="$APPS_DIR/$app_name"
 
-    if [[ -n "$branch" ]]; then
-        log_info "Running: bench get-app $app_name --branch $branch"
-        bench get-app "$app_name" --branch "$branch"
-    else
-        log_info "Running: bench get-app $app_name"
-        bench get-app "$app_name"
-    fi
+    local args=(get-app "$app_name")
+    [[ -n "$branch" ]] && args+=(--branch "$branch")
+
+    generate_constraints
+    log_info "Running: bench ${args[*]}"
+    UV_CONSTRAINT="$CONSTRAINTS_FILE" PIP_CONSTRAINT="$CONSTRAINTS_FILE" bench "${args[@]}"
 
     log_info "Expanding refspec to fetch all branches and tags..."
     expand_remote_refs "$app_dir" "$app_name"
     log_ok "$app_name installed with all branches/tags fetched"
 }
 
-clone_and_register() {
-    local repo_url="$1"
-    local folder_name="$2"
-    local app_dir="$APPS_DIR/$folder_name"
-
-    log_info "Cloning $folder_name from: $repo_url (default branch)"
-    git clone "$repo_url" "$app_dir"
-
-    register_app_in_bench "$folder_name"
-    expand_remote_refs "$app_dir" "$folder_name"
-    log_ok "$folder_name done (default branch)"
-}
-
 get_app() {
     local app_name="${1:-}"
     local branch="${2:-}"
     local repo_url="${3:-}"
+    local frappe_app="${4:-1}"
     local folder_name app_dir
 
     folder_name="$(app_folder_name "$app_name" "$repo_url")"
@@ -255,21 +253,32 @@ get_app() {
     echo -e "${YELLOW}========================================${NC}"
 
     if [[ -d "$app_dir" ]]; then
-        fetch_existing_app "$app_dir" "$folder_name"
+        log_info "App '$folder_name' already exists."
     elif [[ -n "$repo_url" ]]; then
-        clone_and_register "$repo_url" "$folder_name"
+        log_info "Cloning $folder_name from: $repo_url (default branch)"
+        git_with_retry clone "$repo_url" "$app_dir" >&2
     else
         install_by_name "$app_name" "$branch"
+        return
+    fi
+
+    [[ "$frappe_app" == "1" ]] && register_app_in_bench "$folder_name"
+    if [[ -z "${SKIPPED_APPS[$folder_name]:-}" ]]; then
+        expand_remote_refs "$app_dir" "$folder_name"
     fi
 }
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
-while IFS=$'\x1f' read -r app branch url; do
-    get_app "$app" "$branch" "$url"
+while IFS=$'\x1f' read -r app branch url frappe_app; do
+    get_app "$app" "$branch" "$url" "$frappe_app"
 done < <(app_rows)
 
-echo -e "\n${GREEN}========================================${NC}"
-echo -e "${GREEN}All selected apps fetched and registered successfully!${NC}"
-echo -e "${GREEN}Now run your site installation script.${NC}"
-echo -e "${GREEN}========================================${NC}"
+if (( ${#SKIPPED_APPS[@]} )); then
+    log_info "Skipped due to dependency conflicts: ${!SKIPPED_APPS[*]}"
+    if [[ -n "${SKIPPED_APPS_FILE:-}" ]]; then
+        printf '%s\n' "${!SKIPPED_APPS[@]}" > "$SKIPPED_APPS_FILE"
+    fi
+else
+    log_ok "All selected apps fetched and registered successfully!"
+fi
