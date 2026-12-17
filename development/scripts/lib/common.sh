@@ -3,6 +3,7 @@
 #
 # Responsibilities:
 #   - colored logging with a per-script LOG_PREFIX
+#   - retries for transient SSH failures during Git transfers
 #   - python3 based JSON readers for the apps/site config files
 #   - the bench new-site command builder shared by all site creation paths
 #
@@ -33,6 +34,36 @@ log_info() { _log "$YELLOW" "$*"; }
 log_ok()   { _log "$GREEN" "✔ $*"; }
 log_err()  { _log "$RED" "✘ $*"; }
 
+# Keep retry notices on stderr so callers can inspect the final Git output separately.
+git_with_retry() {
+    local output status delay
+    local delays=(2 4 8)
+    local retry=0
+
+    while true; do
+        if output="$(LC_ALL=C git "$@" 2>&1)"; then
+            [[ -z "$output" ]] || printf '%s\n' "$output"
+            return 0
+        else
+            status=$?
+        fi
+
+        case "$output" in
+            *"Connection closed by "*|*"Connection reset by peer"*|*"Connection timed out"*|*"Broken pipe"*)
+                if (( retry < ${#delays[@]} )); then
+                    delay="${delays[retry]}"
+                    retry=$((retry + 1))
+                    log_info "Git connection interrupted. Retrying in ${delay}s ($retry/${#delays[@]})..." >&2
+                    sleep "$delay"
+                    continue
+                fi ;;
+        esac
+
+        printf '%s\n' "$output"
+        return "$status"
+    done
+}
+
 # ── JSON helpers (python3, no jq required) ────────────────────────────────────
 
 # json_field CONFIG_FILE FIELD — prints a top-level string field (or "").
@@ -46,13 +77,16 @@ print(data.get(sys.argv[2], ""))
 PY
 }
 
-# json_app_pairs CONFIG_FILE — prints "name<TAB>branch" for every .apps[] entry.
+# Keep apps skipped during dependency resolution out of site checkout, installation and builds.
 json_app_pairs() {
     local config_file="$1"
-    python3 - "$config_file" << 'PY'
+    python3 - "$config_file" "${SKIPPED_APPS_FILE:-}" << 'PY'
 import json, sys
 data = json.load(open(sys.argv[1]))
+skipped = set(open(sys.argv[2]).read().splitlines()) if sys.argv[2] else set()
 for app in data.get("apps", []):
+    if app.get("name") in skipped:
+        continue
     print(app.get("name", "") + "\t" + app.get("branch", ""))
 PY
 }

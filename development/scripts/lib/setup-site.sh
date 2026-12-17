@@ -44,6 +44,11 @@ if [[ -z "$SITE_NAME" ]]; then
     exit 1
 fi
 
+if [[ -d "$BENCH_DIR/sites/$SITE_NAME" ]]; then
+    log_info "Site already exists: $SITE_NAME — skipping site setup."
+    exit 0
+fi
+
 if is_site_frappe_v16 "$CONFIG_FILE"; then
     frappe_v="$(json_app_branch "$CONFIG_FILE" "frappe")"
     log_err "Site '$SITE_NAME' uses Frappe version 16 (branch: ${frappe_v:-v16}), which is not supported on this version-15 branch."
@@ -95,7 +100,8 @@ checkout_branch() {
 
     # 3. Fetch only the requested branch into its remote tracking ref, then check it out with tracking
     log_info "Branch '$branch' not found locally for $app. Fetching from $remote..."
-    if git -C "$app_dir" fetch "$remote" "+refs/heads/${branch}:refs/remotes/${remote}/${branch}" 2>/dev/null; then
+    local fetch_output refspec="+refs/heads/${branch}:refs/remotes/${remote}/${branch}"
+    if fetch_output="$(git_with_retry -C "$app_dir" fetch "$remote" "$refspec")"; then
         git -C "$app_dir" checkout -B "$branch" "$remote/$branch" || {
             log_err "Failed to checkout '$branch' for $app"
             exit 1
@@ -104,11 +110,14 @@ checkout_branch() {
         git -C "$app_dir" config "branch.${branch}.merge" "refs/heads/${branch}" 2>/dev/null || true
         log_ok "On branch $branch"
         return 0
+    elif [[ "$fetch_output" != *"couldn't find remote ref refs/heads/"* ]]; then
+        printf '%s\n' "$fetch_output" >&2
+        exit 1
     fi
 
     # 4. Preserve support for configured tags and report fetch failures clearly
     log_info "Checking if '$branch' is a tag on $remote..."
-    if git -C "$app_dir" fetch "$remote" "+refs/tags/${branch}:refs/tags/${branch}" 2>/dev/null; then
+    if git_with_retry -C "$app_dir" fetch "$remote" "+refs/tags/${branch}:refs/tags/${branch}" >&2; then
         git -C "$app_dir" checkout "$branch" || {
             log_err "Failed to checkout tag '$branch' for $app"
             exit 1
@@ -119,6 +128,21 @@ checkout_branch() {
 
     log_err "Failed to find or fetch ref '$branch' for $app from $remote"
     exit 1
+}
+
+warn_shared_versions() {
+    compgen -G "$BENCH_DIR/sites/*/site_config.json" > /dev/null || return 0
+
+    local app branch current
+    while IFS=$'\t' read -r app branch; do
+        current="$(git -C "$APPS_DIR/$app" rev-parse --abbrev-ref HEAD)"
+        if [[ "$current" == "HEAD" ]]; then
+            current="$(git -C "$APPS_DIR/$app" describe --tags --always)"
+        fi
+        if [[ "$branch" != "HEAD" && "$branch" != "$current" ]]; then
+            log_info "WARNING: $SITE_NAME will switch $app from $current to $branch for all sites on this bench."
+        fi
+    done < <(json_app_pairs "$CONFIG_FILE")
 }
 
 checkout_all_apps() {
@@ -205,11 +229,6 @@ initial_setup() {
 create_site() {
     cd "$BENCH_DIR"
 
-    if [[ -d "$BENCH_DIR/sites/$SITE_NAME" ]]; then
-        log_info "Site already exists: $SITE_NAME — skipping creation."
-        return
-    fi
-
     log_info "Creating site: $SITE_NAME (db_type=$DB_TYPE)"
 
     local cmd=()
@@ -260,6 +279,7 @@ echo -e "\n${GREEN}════════════════════�
 log_ok "Processing config: $(basename "$CONFIG_FILE")"
 echo -e "${GREEN}════════════════════════════════════════${NC}"
 
+warn_shared_versions
 checkout_all_apps
 create_site
 install_all_apps

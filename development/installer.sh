@@ -32,6 +32,7 @@ SETUP_SITE_SCRIPT="$SCRIPT_DIR/scripts/lib/setup-site.sh"
 
 SELECTED_APPS_CONFIG="$GET_APPS_CONFIG"
 APP_SELECTION_FILE=""
+SKIPPED_APPS_FILE=""
 SITE_MODE="configured"
 CLEAN_SITE_NAME="clean.localhost"
 SELECTED_SITE_CONFIGS=()
@@ -52,6 +53,9 @@ BENCH_PATH="$(pwd)/${BENCH_NAME}"
 cleanup() {
     if [[ -n "$APP_SELECTION_FILE" && -f "$APP_SELECTION_FILE" ]]; then
         rm -f "$APP_SELECTION_FILE"
+    fi
+    if [[ -n "$SKIPPED_APPS_FILE" ]]; then
+        unlink "$SKIPPED_APPS_FILE"
     fi
 }
 trap cleanup EXIT
@@ -84,7 +88,13 @@ main() {
         configured)
             case "$SITE_CONFIG_APP_MODE" in
                 install)
+                    SKIPPED_APPS_FILE="$(mktemp /tmp/installer-skipped.XXXXXX)"
+                    export SKIPPED_APPS_FILE
                     get_apps
+                    if grep -Exq 'frappe|erpnext|hrms' "$SKIPPED_APPS_FILE"; then
+                        log_err "Cannot set up sites because a required core app was skipped."
+                        exit 1
+                    fi
                     setup_sites
                     ;;
                 sites_only)
@@ -95,7 +105,7 @@ main() {
         apps_only)
             get_apps
             echo -e "\n${GREEN}════════════════════════════════════════${NC}"
-            log_ok "Apps installed. No site was created."
+            log_ok "Finished processing selected apps. No site was created."
             echo -e "${GREEN}════════════════════════════════════════${NC}\n"
             return
             ;;
