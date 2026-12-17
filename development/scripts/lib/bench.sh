@@ -43,6 +43,11 @@ init_bench() {
 }
 
 setup_node_requirements() {
+    if [[ -d "$BENCH_PATH/apps/frappe/node_modules" ]]; then
+        log_info "Frappe Node dependencies already present. Skipping installation."
+        return
+    fi
+
     pushd "$BENCH_PATH" > /dev/null
 
     log_info "Installing Frappe Node dependencies..."
