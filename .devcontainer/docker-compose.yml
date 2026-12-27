@@ -54,8 +54,8 @@ services:
 
   frappe:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
     image: frappe-bench-custom:v5.27.0
     command: sleep infinity
     environment:
@@ -74,8 +74,7 @@ services:
       - 8000-8005:8000-8005
       - 9000-9005:9000-9005
   # enable the below service if you need Cypress UI Tests to be executed
-  # Before enabling ensure install_x11_deps.sh has been executed and display variable is exported.
-  # Run install_x11_deps.sh again if DISPLAY is not set
+  # Install the X11 dependencies and export DISPLAY before enabling this service.
   # ui-tester:
   #   # pass custom command to start Cypress otherwise it will use the entrypoint
   #   # specified in the Cypress Docker image.

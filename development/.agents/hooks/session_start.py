@@ -1,13 +1,19 @@
-"""SessionStart hook: copy the local skills and render the subagent roles (`.agents/sync.sh local`).
+"""SessionStart hook: copy the local skills and render the subagent roles (`.agents/sync.py local`).
 
-Writes the generated skill and agent folders (see .agents/sync.sh). Returns no decision.
+Writes the generated skill and agent folders (see .agents/sync.py). Returns no decision.
 """
 
 import subprocess
+import sys
 
 from events import Event
 from paths import AGENTS_DIR
 
 
 def check(event: Event) -> None:
-    subprocess.run(["bash", str(AGENTS_DIR / "sync.sh"), "local"], stdout=subprocess.DEVNULL, timeout=25)
+    subprocess.run(
+        [sys.executable, str(AGENTS_DIR / "sync.py"), "local"],
+        stdout=subprocess.DEVNULL,
+        timeout=25,
+        check=False,
+    )

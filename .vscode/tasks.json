@@ -3,16 +3,19 @@
   "tasks": [
     {
       "label": "Setup Host Environment",
-      "type": "shell",
-      "command": "bash .devcontainer/scripts/setup-host.sh",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        ".devcontainer/scripts/setup-host.py"
+      ],
       "windows": {
-        "command": "powershell -ExecutionPolicy Bypass -File .devcontainer/scripts/setup-host.ps1"
-      },
-      "osx": {
-        "command": "bash .devcontainer/scripts/setup-host.sh"
-      },
-      "linux": {
-        "command": "bash .devcontainer/scripts/setup-host.sh"
+        "command": "powershell",
+        "args": [
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          ".devcontainer/scripts/setup-host.ps1"
+        ]
       },
       "runOptions": {
         "runOn": "folderOpen"

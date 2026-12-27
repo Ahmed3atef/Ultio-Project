@@ -1,4 +1,4 @@
-# Generated from .agents/roles/frappe-researcher.md by .agents/sync.sh. Do not edit.
+# Generated from .agents/roles/frappe-researcher.md by .agents/sync.py. Do not edit.
 name = "frappe-researcher"
 description = "Read-only research for Frappe/ERPNext work. Use to find existing patterns, hooks, overrides and DocType definitions across the custom apps, and to read Frappe documentation, before code is planned or changed."
 developer_instructions = '''

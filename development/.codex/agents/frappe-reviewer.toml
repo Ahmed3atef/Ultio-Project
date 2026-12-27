@@ -1,4 +1,4 @@
-# Generated from .agents/roles/frappe-reviewer.md by .agents/sync.sh. Do not edit.
+# Generated from .agents/roles/frappe-reviewer.md by .agents/sync.py. Do not edit.
 name = "frappe-reviewer"
 description = "Read-only review of a Frappe change for correctness, transactions, permissions, security, performance and AGENTS.md rules. Use after code changes and before the user commits."
 developer_instructions = '''

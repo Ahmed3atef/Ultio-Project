@@ -1,4 +1,4 @@
-# Generated from .agents/roles/frappe-server-dev.md by .agents/sync.sh. Do not edit.
+# Generated from .agents/roles/frappe-server-dev.md by .agents/sync.py. Do not edit.
 name = "frappe-server-dev"
 description = "Implements server-side Python in a custom Frappe app (controllers, doc_events, overrides, whitelisted methods, queries, patches, tests) after the change was approved."
 developer_instructions = '''

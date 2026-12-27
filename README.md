@@ -1,43 +1,100 @@
 # Ultio Project
 
-A modern, containerized development workspace for **Frappe v15** and **ERPNext v15** applications, powered by VS Code Dev Containers, automated multi-site orchestration, and modular management scripts.
+Ultio manages **Frappe v15 and ERPNext v15** development in a VS Code Dev Container. Use the Python terminal interface to create sites, select apps, switch Git branches and tags, and start Bench.
 
----
+This branch uses Python 3.11, Node.js 20 and MariaDB 10.6. Keep a separate bench directory for each Frappe major version.
 
-## 🚀 Quick Start (Minimal Steps to Run)
+[First launch](#first-launch) · [Choose a workflow](#choose-a-workflow) · [Terminal controls](#terminal-controls) · [Automation](#automation) · [Installation order](#installation-order) · [Test the manager](#test-the-manager)
 
-Get your bench and sites running with minimal friction:
+## 🚀 Quick start
 
 ### 1. Open the Environment
 
-Ensure you have **Docker** and **VS Code** with the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) installed (or use **GitHub Codespaces**).
+Install Docker, VS Code and the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers). You can also use GitHub Codespaces.
 
-```bash
-# Clone the repository
-git clone <repo-url> ultio-project
-cd ultio-project
+If you already have this checkout, open its root folder in VS Code. For a new clone, replace `<repo-url>` and `<branch>` with the repository URL and the branch that contains Ultio for v15.
 
-# Open in VS Code
+```sh
+git clone --branch <branch> <repo-url> ultio-project-v15
+cd ultio-project-v15
 code .
 ```
 
-Press `Ctrl + Shift + P` (or `Cmd + Shift + P`) and run:
-> **Dev Containers: Reopen in Container**
+In VS Code, open the command palette and select **Dev Containers: Reopen in Container**. If you used the previous installer, select **Dev Containers: Rebuild Container** to install the Python startup commands.
 
-*Your host `~/.ssh` directory is mounted automatically into `/home/frappe/.ssh` inside the container for private GitLab repository access.*
+When you open the project, VS Code can run **Setup Host Environment** to configure Docker Buildx. On Linux and macOS, this task uses `python3` to add `export BUILDX_BAKE_ENTITLEMENTS_FS=0` to your shell profiles. On Windows, it uses PowerShell to set the user environment variable.
 
-### 2. Run the Installer
+The container mounts your host’s `~/.ssh` directory at `/home/frappe/.ssh` for access to private repositories.
 
-In the Dev Container integrated terminal:
+### 2. Set up the tutorial site
 
-```bash
+Open the integrated terminal inside the container.
+
+```sh
 cd /workspace/development
-bash installer.sh
+ultio
 ```
 
-- **Bench Configuration**: Press `Enter` through the prompts to keep standard defaults (`frappe-bench`, `version-15`, `mariadb`, admin password `admin`).
-- **Site Mode**: Select your target site (e.g. `tutorial.json` or `clean.localhost`).
-- The installer automatically initializes the bench, fetches Git repositories, creates the site in MariaDB, executes automated headless setup, runs migrations, and compiles frontend assets.
+#### First launch
+
+Ultio opens the **Dashboard**. This example shows a new bench with all three services reachable. The diagrams omit tool paths and some spacing.
+
+```text
++-------------------------------------------------------------------------+
+| ULTIO    /    Frappe 15                                                 |
++-----------------+-------------------------------------------------------+
+| > Dashboard     | Development bench                                     |
+|   Setup         | New   /workspace/development/frappe-bench             |
+|   Applications  | Frappe target 15 / Python 3.11.6 / 0 registered apps  |
+|   Git refs      | Sites   None yet                                      |
+|   Settings      |                                                       |
+|   Logs          | Services                                              |
+|                 | mariadb        reachable                              |
+|                 | redis-cache    reachable                              |
+|                 | redis-queue    reachable                              |
+|                 |                                                       |
+|                 | [ Set up ]    [ Start bench ]    [ Refresh ]          |
++-----------------+-------------------------------------------------------+
+| Ctrl+Q Quit    F2 Review    F3 Logs    F4 Theme    F5 Display           |
++-------------------------------------------------------------------------+
+```
+
+Press **Enter** to activate **Set up**. Use **Tab** to move between controls. In a list, use the **arrow keys** to move and **Space** to toggle a row. You can also click the controls.
+
+- If a service shows `unreachable`, check its container and select **Refresh**.
+- If the dashboard shows `Existing`, select **Start bench** to review and start it. This button is disabled for a new bench.
+- To add apps to an existing bench, see [Choose a workflow](#choose-a-workflow).
+
+#### Select the tutorial apps
+
+1. In **Setup**, choose **Install apps and set up sites**. Leave only **tutorial** checked under **Site profiles**.
+2. Select **Choose apps**. Ultio starts with the entire catalog selected.
+3. Empty the search field and select **Clear**. With a search filter, **Clear** affects only visible rows.
+4. Check `frappe`, `erpnext`, `hrms`, `airplane_mode` and `commit`. Select **Done** to return to **Setup**.
+
+Keep both checkboxes selected to load demo data and start Bench. Check the app count against this example. The total changes if you edit the catalog.
+
+```text
++-------------------------------------------------------------------------+
+| ULTIO    /    Frappe 15                                                 |
++-----------------+-------------------------------------------------------+
+|   Dashboard     | What do you want to do?                               |
+| > Setup         | [ Install apps and set up sites               v ]     |
+|   Applications  |                                                       |
+|   Git refs      | Site profiles                                         |
+|   Settings      | [x] tutorial   /   tutorial.localhost                 |
+|   Logs          |                                                       |
+|                 | [x] Run setup wizard with demo data                   |
+|                 | [x] Start Bench after setup                           |
+|                 | 5 of 12 apps selected                                 |
+|                 |                                                       |
+|                 | [ Choose apps ]    [ Review ]                         |
++-------------------------------------------------------------------------+
+```
+
+Select **Review** or press **F2**. Check the bench path, `tutorial.localhost` and the app versions. Select **Back** to edit the plan or **Run** to apply it.
+
+Ultio opens **Logs** automatically. Keep Bench running while you use the site. Select **Stop** when you finish.
 
 ### 3. Access Your Site
 
@@ -112,129 +169,136 @@ frappe-bench/env/bin/python scripts/run_tests.py --site tutorial.localhost \
 
 ---
 
-## 🛠️ Interactive Installer (`installer.sh`) Deep-Dive
+## Ultio terminal interface
 
-The installer script (`development/installer.sh`) is the primary setup orchestrator. It is completely interactive and handles environment initialization, app dependency gathering, and site deployment through a modular, conditional flow.
+Run `ultio` from `/workspace/development` in an interactive terminal. The manager supports Python 3.11 and later. Use the Python version in the branch’s container for Frappe.
 
-### Flow & Conditions Matrix
+### Choose a workflow
 
-```text
-┌─────────────────────────────────────────────────────────────┐
-│ 1. Bench Configuration (skipped if frappe-bench exists)     │
-└──────────────────────────────┬──────────────────────────────┘
-                               │
-┌──────────────────────────────▼──────────────────────────────┐
-│ 2. App Fetch Selection                                      │
-│    ├── Option 1: All apps from apps.json                    │
-│    └── Option 2: Select specific apps (e.g. 1 2 5,8)        │
-└──────────────────────────────┬──────────────────────────────┘
-                               │
-┌──────────────────────────────▼──────────────────────────────┐
-│ 3. Setup Mode Selection                                     │
-│    ├── [A] Configured Sites (scripts/sites/*.json)          │
-│    │    ├── Select Configs: All OR specific subset          │
-│    │    └── App Mode:                                       │
-│    │         ├── 1) Install apps listed in site JSON        │
-│    │         └── 2) Sites only (create DB, no extra apps)   │
-│    ├── [B] Clean Site (creates clean.localhost, no apps)    │
-│    └── [C] Apps Only (clones/registers apps, no sites)      │
-└──────────────────────────────┬──────────────────────────────┘
-                               │
-┌──────────────────────────────▼──────────────────────────────┐
-│ 4. Execution & Automated Headless Wizard Setup              │
-└─────────────────────────────────────────────────────────────┘
+Start from the [Dashboard](#first-launch). Every path opens **Review changes** before Ultio runs a command.
+
+```mermaid
+flowchart TD
+    home["Dashboard"] -->|Set up| setup["Setup"]
+    home -->|Start bench| review["Review changes"]
+    home -->|Git refs| refs["Choose one profile"]
+    setup -->|Install apps and set up sites| profile["Select site profiles"]
+    profile --> apps["Choose apps"]
+    setup -->|Fetch and register apps only| apps
+    apps -->|Done| ready["Setup with your selection"]
+    refs -->|Review| review
+    ready -->|Review| review
+    review -->|Run| logs["Logs"]
+    logs -->|After completion or Stop| done["Return to Dashboard"]
 ```
 
-### 1. Bench Settings & Prompts
-When `frappe-bench` does not exist, the installer prompts for:
-- **Bench directory name** (Default: `frappe-bench`): Local folder under `/workspace/development`.
-- **Frappe git URL** (Default: `https://github.com/frappe/frappe`): Repository source for Frappe framework.
-- **Frappe branch** (Default: `version-15`): Target branch initialized by `bench init`.
-- **Python version** (Optional): Specific `pyenv` Python version override.
-- **Node version** (Optional): Specific `nvm` Node version override.
-- **Verbose bench init** (Default: `no`): Toggles detailed `bench init --verbose` logging.
-- **Database type** (Default: `mariadb`): Select between `mariadb` and `postgresql`.
-- **Site Administrator password** (Default: `admin`): Root desk password.
+**Adding one app?** In **Setup**, select **Fetch and register apps only**, then **Choose apps**. With an empty search field, select **Clear**. Check the app, select **Done**, then **Review**.
 
-*Condition:* If `frappe-bench` already exists, these prompts are bypassed automatically and the existing bench is reused.
+- **Fetch** lists repositories missing from the bench.
+- **Check and reuse** lists existing repositories.
 
-### 2. App Fetch Modes (`choose_apps`)
-Reads `development/scripts/apps/apps.json`:
-- **All apps**: Clones and registers every app entry found in `apps.json`.
-- **Select apps**: Presents a numbered index of apps; accept space or comma-separated numbers (e.g., `1 3 7,12`) or type `all`. Generates an isolated temporary configuration for the run.
+Select **Run** to register the app in the bench. This leaves site databases unchanged. See [Installation order](#installation-order) for the command to enable the app on a site.
 
-### 3. Site Setup Modes (`choose_site_mode`)
-- **1) Use site JSON configs (`configured`)**: Deploys sites defined in `development/scripts/sites/*.json`.
-  - **Config Selection**: Choose all site configs or specify a subset by index (e.g., `1 4,6`).
-  - **App Mode (`choose_site_config_app_mode`)**:
-    - `install`: Creates the site database, checks out exact app branches/tags declared in the site JSON, installs each app, runs migrations, and builds assets.
-    - `sites_only`: Creates empty site databases named after the selected JSON configs without installing custom apps.
-- **2) Create one clean site (`clean`)**: Creates an empty site (default name: `clean.localhost`) without custom apps.
-- **3) Install selected apps only (`apps_only`)**: Clones and registers apps into the bench without creating or touching any sites.
+| Screen | What you can do |
+|---|---|
+| Dashboard | Check registered apps, sites, tool paths and database and Redis connections. Select **Refresh** to repeat the checks or **Start bench** to run an existing bench. |
+| Settings | Set the bench directory, database and administrator password. Enable the PostgreSQL service in Compose before selecting it. |
+| Setup | Install a site profile, create sites without apps, create one clean site or fetch apps only. Ultio hides profiles that specify another Frappe or ERPNext major version. |
+| Applications | Search by app name or branch. **Select all** and **Clear** affect visible rows only. |
+| Git refs | Select one profile to switch existing repositories. Choose whether to fetch first or continue after a failure. |
+| Review | Check the plan before running it. Use **Back** to change your selection. |
+| Logs | See the current step, elapsed time, progress and the last 5,000 lines of output. |
 
----
+**App selection and site profiles serve different purposes.** The [app catalog](development/scripts/apps/apps.json) lists repositories Ultio can fetch into the bench. The [site profile](development/scripts/sites/tutorial.json) lists apps and Git refs for a site. Each required app must already exist in the bench or be selected for retrieval.
 
-## 🔄 App Branch & Tag Switcher (`switch-site-app-refs.sh`)
+**Switching Git refs affects every site on the bench.** Ultio checks for changes to tracked files before checkout. Switching refs leaves site databases and built assets unchanged.
 
-When working across multiple sites or features, you frequently need to switch existing apps to the branches and tags defined in a site profile **without reinstalling the site or destroying databases**.
+**Stop** interrupts active processes and keeps completed changes. **Review again** lets you check the plan after an error or interruption. Inspect any partially created site first. Ultio skips site directories that already exist.
 
-`switch-site-app-refs.sh` provides this capability with strict safety checks.
+### Terminal controls
 
-### Purpose & Scope
-- **What it does**: Reads a site JSON file, checks out the exact branch or tag for each app listed, and verifies repository clean state.
-- **What it does NOT do**: It does **not** create databases, does **not** install apps with bench, and does **not** delete files.
+| Keys | Action |
+|---|---|
+| Tab / Shift+Tab | Move to the next or previous control |
+| Arrow keys / Space / Enter | Navigate, toggle a selection or activate a control |
+| F2 | Review the current plan |
+| F3 | Open logs |
+| F4 | Switch between light and dark themes |
+| F5 | Set **Compact layout** and **Follow live output** |
+| Ctrl+Q | Quit while idle |
 
-### Safety Guards & Pre-conditions
-1. **Uncommitted Changes Check**: For every app repository, it runs:
-   ```bash
-   git diff --quiet && git diff --cached --quiet
-   ```
-   If uncommitted, staged, or dirty changes are detected, **the script halts immediately** to protect your work from being overwritten. You must commit or stash changes before running again.
-2. **Repository Existence Check**: Verifies that `$APPS_DIR/<app>/.git` exists. If an app has not been fetched yet, an error is reported.
+### Automation
 
-### Usage & Input Options
+From `/workspace/development`, use a command for CI or a terminal without interactive input. Preview the tutorial with the five required apps.
 
-#### Option A: Interactive Menu
-Run with no arguments to pick from an indexed list of available site configurations:
-
-```bash
-cd /workspace/development
-bash scripts/switch-site-app-refs.sh
+```sh
+ultio install --site tutorial --dry-run \
+  --app frappe --app erpnext --app hrms --app airplane_mode --app commit
 ```
 
-#### Option B: Direct Argument
-Pass a site profile name, JSON file name, or explicit file path:
+Remove `--dry-run` to apply the plan. Add `--start` to start Bench after site setup. The preview checks your selection without running Git or Bench.
 
-```bash
-# Pass config name directly
-bash scripts/switch-site-app-refs.sh tutorial
+| Task | Command |
+|---|---|
+| Create the site named in the profile without installing its apps | `ultio sites-only --site tutorial` |
+| Create one clean site | `ultio clean --site clean.localhost` |
+| Fetch and register selected apps | `ultio get-apps --app erpnext --app hrms` |
+| Switch existing apps using local Git refs | `ultio switch-refs tutorial --no-fetch` |
+| Run an existing bench | `ultio start` |
+| List all flags | `ultio --help` |
 
-# Pass filename with extension
-bash scripts/switch-site-app-refs.sh tutorial.json
+- For `install` and `sites-only`, repeat `--site` to select several profiles. Omit it to use all compatible profiles. Each profile can be a name, JSON filename or path.
+- For `install` and `get-apps`, repeat `--app` to select app folders. Omit it to check the entire catalog. Use `--apps-file` to select another catalog.
+- For `switch-refs`, supply one profile. Use `--continue-on-error` to try the remaining repositories after a failure. Any failed checkout returns a nonzero exit code.
 
-# Pass relative or absolute file path
-bash scripts/switch-site-app-refs.sh scripts/sites/tutorial.json
+### Configuration and failures
+
+| Setting | Default | Override |
+|---|---|---|
+| Bench directory | `frappe-bench` | `--bench` or `BENCH_DIR` |
+| Database | `mariadb` | `--db` or `DB_TYPE` |
+| Site administrator password | `admin` | Settings or `ADMIN_PASSWORD` |
+| Setup wizard with demo data | Enabled for full setup | `--no-wizard` or `WAIT_FOR_INITIAL_SETUP=0` |
+
+For a new bench, use `--repo`, `--branch`, `--python` and `--verbose` to customize initialization. The Python value can be an installed pyenv version or a path to an executable. Use `--node` with a numeric Node.js version installed by nvm.
+
+If a site app fails to install, automation stops by default. Use `--on-install-error skip` to continue. Use `--on-install-error rollback` to try to uninstall that app **without a backup** and stop.
+
+### Installation order
+
+Ultio initializes a missing bench and configures Redis, developer mode and tests. It overlaps up to three independent Git transfers while processing shared dependency changes in order. It uses `bench get-app` for named apps and clones URL entries on their default branches. A URL entry with `frappe_app: false` only needs Git. The installer checks editable dependencies with uv, skips conflicts and stops site setup if a core app was skipped.
+
+Full setup checks out profile refs, creates the database, installs Frappe, ERPNext and HRMS, runs the optional setup wizard and drains demo jobs. It installs the remaining apps in profile order, migrates the site and builds any pending assets. On app installation failure, the interactive workflow offers skip or rollback.
+
+### Add an app to an existing bench
+
+Select **Fetch and register apps only** in Setup, or specify the app in the terminal.
+
+```sh
+ultio get-apps --app hrms
 ```
 
-#### Option C: Custom Bench Directory
-Override the target bench via `BENCH_DIR`:
+Ultio checks the app folder, `sites/apps.txt` and installed Python packages. It reuses matching apps without fetching Git refs, installing dependencies or rebuilding assets. It also reuses existing clone-only repositories. If the Python package is missing, Ultio repairs the installation.
 
-```bash
-BENCH_DIR=/path/to/custom-bench bash scripts/switch-site-app-refs.sh tutorial
+Bench builds new apps from `bench get-app` itself. Ultio tracks pending builds for apps it registers with uv and for checkouts that change the Git commit. It stores this state in `.ultio/pending-assets/` inside the bench.
+
+When setting up a new site, Ultio installs each profile app on that site. Only pending apps with a `package.json` get Node dependencies. After a successful build, other sites on the same commit reuse the assets.
+
+`get-apps` leaves existing site databases unchanged. To enable a registered app on an existing local site, run `bench --site <site-name> install-app <app-name>` from the bench directory.
+
+### Test the manager
+
+The image build uses its Python and `uv` to install Ultio, Textual, Rich and Pydantic from `development/uv.lock` in `/home/frappe/.local/share/ultio/venv`. Run `ultio` directly. It needs no activation or package downloads to open, and the only Python environment in the workspace is `frappe-bench/env` once Bench is initialized.
+
+Changes to `development/ultio/` take effect on the next launch. Rebuild the container after changing dependencies or the entry point in `development/pyproject.toml` or updating `development/uv.lock`.
+
+From `/workspace/development`, run the tests in a separate temporary environment to keep test packages outside the workspace.
+
+```sh
+UV_PROJECT_ENVIRONMENT=/tmp/ultio-ci uv run --locked --group dev pytest tests
 ```
 
-### Interactive Runtime Prompts
-- **Fetch latest branches/tags before checkout (`FETCH_REFS`)** [Default: `Y/n`]: Runs `git fetch --all --tags --prune` on each app to ensure new remote tags or branches are visible locally before checking out.
-- **Continue if one app fails (`CONTINUE_ON_ERROR`)** [Default: `y/N`]: Controls whether checkout errors on one app halt the entire process or allow continuing with remaining apps.
-
-### Recommended Post-Switch Routine
-After switching branches across apps, always run migrations and asset compilation:
-
-```bash
-cd /workspace/development/frappe-bench
-bench --site <site-name> migrate
-bench build
-```
+The suite uses temporary directories, command doubles and Textual's headless pilot. It does not require a local Frappe site.
 
 ---
 
@@ -370,7 +434,7 @@ GitLab is configured to require all pipeline jobs to pass before a Merge Request
 | Stage | Job | Description |
 |---|---|---|
 | `build` | `build` | Validates `.devcontainer/devcontainer.json`, validates `.devcontainer/docker-compose.yml` (`docker compose config`), and builds the DevContainer Docker image with plain progress. |
-| `test` | `test-containers` | Creates `~/.ssh` directory, validates all script and site JSON files, boots the full multi-container stack (`mariadb`, `redis-cache`, `redis-queue`, `frappe`), verifies database and cache readiness, checks CLI tooling inside the container (`glab`, `pre-commit`, `uv`, `python3`, `node`), runs lifecycle scripts, and executes in-container script syntax and installer component tests. |
+| `test` | `test-containers` | Validates JSON, starts the stack, checks services and tools, runs the Python lifecycle commands and tests Ultio in the Frappe container. |
 | `test` | `skills-update` | Scheduled only (`SKILLS_UPDATE=1`). Moves the upstream agent skills to their latest commit and, when `skills-lock.json` changes, opens an MR with the skill diff for review. |
 
 ### 🧪 Running Validations Locally
@@ -390,40 +454,23 @@ docker compose up -d --build
 
 ---
 
-## ⚙️ Core Helper Scripts (`development/scripts/lib/`)
-
-Under the hood, both `installer.sh` and direct bench tasks rely on focused helper scripts in `development/scripts/lib/`:
-
-### 1. `get-apps.sh` (App Retrieval & Registration)
-- **Config input**: Accepts `apps.json` or a filtered temporary JSON.
-- **Public Frappe Apps**: If `url` is empty, fetches via `bench get-app <name> --branch <branch> --resolve-deps`.
-- **Private & Git Apps**: Clones the repo into `frappe-bench/apps/<folder_name>`, installs it into the bench environment with `uv pip install --editable` (or pip fallback), installs `requirements.txt`, and registers the folder in `sites/apps.txt`.
-- **Refspec Expansion**: Automatically expands the Git fetch refspec to `+refs/heads/*:refs/remotes/origin/*` and fetches all remote tags/branches so future checkouts succeed offline.
-
-### 2. `setup-site.sh` (Site Deployment & Orchestration)
-- **Database Initialization**: Creates the site in MariaDB/PostgreSQL using `bench new-site`.
-- **Core Stack**: Installs `frappe`, `erpnext`, and `hrms`.
-- **Automated Headless Wizard**:
-  Executes `frappe.desk.page.setup_wizard.setup_wizard.setup_complete` headlessly with configuration args from the site JSON's `setup` block (language, country, currency, timezone, admin user).
-  Drains demo background jobs using `bench worker --queue default --burst`.
-- **Custom Apps**: Iterates through the remaining apps in declared order, executes `bench --site <site> install-app <app>`, runs `bench migrate`, updates Node requirements (`bench setup requirements --node`), and builds assets (`bench build --app`).
-- **Rollback Guard**: Prompts to rollback and uninstall an app if its installation fails during the run.
-
----
-
 ## 🏗️ Architecture & Directory Structure
 
 ```text
 ultio-project/
 ├── .devcontainer/
-│   ├── Dockerfile                  # Extended Frappe Bench image (glab, pre-commit, git optimizations)
+│   ├── Dockerfile                  # Frappe Bench image with Ultio, uv, glab and pre-commit
 │   ├── devcontainer.json           # Dev container definition, lifecycle scripts & AI/dev extensions
 │   ├── docker-compose.yml          # MariaDB, Redis (cache & queue), and Frappe bench custom build
 │   └── scripts/
-│       ├── post-create.sh          # Lifecycle script: verifies pre-commit, configures Git identity & SSH signing, installs agent skills
-│       └── post-start.sh           # Lifecycle script: initializes ssh-agent, updates agent skills once a day
+│       ├── lifecycle.py            # Container creation and startup
+│       ├── setup-host.py           # Docker Buildx setup for Linux and macOS
+│       └── setup-host.ps1          # Docker Buildx setup for Windows
 ├── development/
-│   ├── installer.sh                # Main interactive setup entrypoint
+│   ├── pyproject.toml              # ultio entry point and Python dependencies
+│   ├── uv.lock                     # Locked packages
+│   ├── ultio/                      # Textual UI, automation and Bench operations
+│   ├── tests/                      # Manager and lifecycle tests
 │   ├── AGENTS.md                   # Engineering standards, workflow & pair-programming rules (all agents)
 │   ├── CLAUDE.md                   # Claude Code entry: imports AGENTS.md and the shared memory
 │   ├── skills-lock.json            # Upstream agent skills pinned to a commit (written by the skills CLI)
@@ -433,17 +480,9 @@ ultio-project/
 │   ├── scripts/
 │   │   ├── apps/
 │   │   │   └── apps.json           # Master registry of upstream & custom apps with Git URLs
-│   │   ├── lib/
-│   │   │   ├── common.sh           # Shared utilities (colored logging, JSON parser, site commands)
-│   │   │   ├── prompts.sh          # Interactive terminal input prompts & validation
-│   │   │   ├── apps.sh             # App selection menu logic & get-apps invocation
-│   │   │   ├── sites.sh            # Site mode selection menu logic & setup-site invocation
-│   │   │   ├── bench.sh            # Bench initialization and process startup helpers
-│   │   │   ├── get-apps.sh         # App cloning, dependency install (uv), refspec expansion
-│   │   │   └── setup-site.sh       # Site database creation, headless wizard, app installation
 │   │   ├── sites/                  # Individual site definitions (*.json)
 │   │   ├── run_tests.py            # Run or debug app tests on a local site
-│   │   └── switch-site-app-refs.sh # Standalone tool to checkout Git branches per site profile
+│   │   └── constraints.txt         # Baseline direct URL dependencies
 │   ├── frappe-bench/               # Active Frappe bench workspace (Git ignored)
 │   └── backups/                    # Local site database backups and dumps (Git ignored)
 └── README.md                       # Workspace guide & technical reference
@@ -469,7 +508,7 @@ Configured through `.devcontainer/docker-compose.yml`:
 
 | Service | Image | Internal Host | Ports | Credentials / Configuration |
 |---|---|---|---|---|
-| **Frappe Bench** | Custom (`.devcontainer/Dockerfile` based on `frappe/bench:v5.27.0`) | `frappe` | `8000-8005`, `9000-9005` | Pre-configured with `glab`, `pre-commit`, Git HTTP tuning, SSH signing, and AI extensions |
+| **Frappe Bench** | Custom (`.devcontainer/Dockerfile` based on `frappe/bench:v5.27.0`, with Python 3.11 and Node 20) | `frappe` | `8000-8005`, `9000-9005` | Pre-configured with `glab`, `pre-commit`, Git HTTP tuning, SSH signing, and AI extensions |
 | **MariaDB** | `mariadb:10.6` | `mariadb` | `3306` | Root user: `root`, Password: `123` |
 | **Redis Cache** | `redis:alpine` | `redis-cache` | `6379` | `redis://redis-cache:6379` |
 | **Redis Queue** | `redis:alpine` | `redis-queue` | `6379` | `redis://redis-queue:6379` (Worker queues & Socket.IO) |
@@ -500,15 +539,15 @@ All three agents share one configuration in `development/.agents/`. Edit it ther
 | Personal memory | `.agents/rules/memory.local.md` | Your preferences and work facts, shared by all agents. Not in git. Claude Code and Antigravity load it automatically; Codex reads it by a rule in `AGENTS.md`. |
 
 ### Skill updates
-- **Container start:** `post-start.sh` runs `.agents/sync.sh daily`. Once a day, and after `skills-lock.json` changes, it moves the installed skills to their latest upstream commit. `skills-lock.json` stays unchanged, and an offline start keeps the installed skills.
+- **Container start:** `lifecycle.py start` runs `.agents/sync.py daily`. Once a day, and after `skills-lock.json` changes, it moves the installed skills to their latest upstream commit. `skills-lock.json` stays unchanged, and an offline start keeps the installed skills.
 - **Team pin:** the scheduled `skills-update` CI job updates `skills-lock.json` through an MR.
-- **New upstream skills** are not installed until you add them to `.agents/skills.sources.json` and run `bash .agents/sync.sh sync`.
+- **New upstream skills** are not installed until you add them to `.agents/skills.sources.json` and run `python3 .agents/sync.py sync`.
 
 ```bash
 cd /workspace/development
-bash .agents/sync.sh daily     # update skills now (once a day)
-bash .agents/sync.sh sync      # apply changes to skills.sources.json
-bash .agents/sync.sh local     # copy local skills and render subagents (offline)
+python3 .agents/sync.py daily     # update skills now (once a day)
+python3 .agents/sync.py sync      # apply changes to skills.sources.json
+python3 .agents/sync.py local     # copy local skills and render subagents (offline)
 ```
 
 ### First use
@@ -518,7 +557,7 @@ bash .agents/sync.sh local     # copy local skills and render subagents (offline
 
 Each agent's own home folder (`~/.claude`, `~/.codex`, `~/.gemini`) is a Docker volume, so logins, built-in memory and chat history survive container rebuilds.
 
-> **Note:** `post-create.sh` and `post-start.sh` are copied into the image. Rebuild the container after you change them.
+The image includes [lifecycle.py](.devcontainer/scripts/lifecycle.py). Rebuild the container after changing this file.
 
 ---
 
@@ -550,7 +589,7 @@ To start debugging:
 - **Solution**: Run `bench use <site-name>` inside `frappe-bench`, restart `bench start`, and reload.
 
 ### 3. Switch Refs Fails with "Uncommitted Changes"
-- **Symptom**: `switch-site-app-refs.sh` halts reporting dirty working trees.
+- **Symptom**: `ultio switch-refs tutorial` halts reporting dirty working trees.
 - **Solution**: Run `git status` inside the reported app folder under `development/frappe-bench/apps/<app>`, then commit or stash changes before re-running the switcher.
 
 ### 4. Node / Asset Compilation Out of Sync

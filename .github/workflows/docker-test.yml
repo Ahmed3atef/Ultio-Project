@@ -29,15 +29,12 @@ jobs:
     name: Run & Validate Containers
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Create SSH directory for container mount
-        run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
 
       - name: Validate Dev Container & Script JSON Configurations
         run: |
@@ -61,42 +58,43 @@ jobs:
           docker compose up -d --build
           docker compose ps
 
-      - name: Verify Services Health & Readiness
+      - name: Wait for MariaDB
+        timeout-minutes: 1
         run: |
-          echo "==> Waiting for MariaDB..."
-          timeout 60s bash -c '
-            until docker compose -f .devcontainer/docker-compose.yml exec -T mariadb mysqladmin ping -h localhost -uroot -p123 --silent 2>/dev/null; do
-              echo "Waiting for MariaDB..."
-              sleep 2
-            done
-          '
+          cd .devcontainer
+          until docker compose exec -T mariadb mysqladmin ping -h localhost -uroot -p123 --silent 2>/dev/null; do
+            echo "Waiting for MariaDB..."
+            sleep 2
+          done
           echo "MariaDB is ready."
 
+      - name: Verify Redis Cache and Queue
+        run: |
+          cd .devcontainer
           echo "==> Verifying Redis Cache & Queue..."
-          docker compose -f .devcontainer/docker-compose.yml exec -T redis-cache redis-cli ping
-          docker compose -f .devcontainer/docker-compose.yml exec -T redis-queue redis-cli ping
+          docker compose exec -T redis-cache redis-cli ping
+          docker compose exec -T redis-queue redis-cli ping
 
       - name: Test Pre-installed Tools in Frappe Container (glab, gh, uv, pre-commit)
         run: |
-          echo "==> Verifying installed tooling inside container..."
-          docker compose -f .devcontainer/docker-compose.yml exec -T frappe bash -c "
-            set -eu
-            echo 'Checking Git:' && git --version
-            echo 'Checking GitLab CLI:' && glab --version
-            echo 'Checking GitHub CLI:' && (command -v gh >/dev/null 2>&1 && gh --version || echo 'gh not installed (glab is primary)')
-            echo 'Checking pre-commit:' && pre-commit --version
-            echo 'Checking uv:' && uv --version
-            echo 'Checking Python:' && python3 --version
-            echo 'Checking Node:' && node -v
-          "
+          cd .devcontainer
+          for tool in git glab pre-commit uv python3 node; do
+            docker compose exec -T frappe "$tool" --version
+          done
+          docker compose exec -T frappe gh --version || echo 'gh not installed (glab is primary)'
 
       - name: Test Dev Container Lifecycle Scripts
         run: |
-          echo "==> Testing devcontainer-post-create.sh in container..."
-          docker compose -f .devcontainer/docker-compose.yml exec -T frappe bash /usr/local/bin/devcontainer-post-create.sh
+          cd .devcontainer
+          docker compose exec -T frappe python3 /usr/local/bin/devcontainer-lifecycle.py create
+          docker compose exec -T frappe python3 /usr/local/bin/devcontainer-lifecycle.py start
 
-          echo "==> Testing devcontainer-post-start.sh in container..."
-          docker compose -f .devcontainer/docker-compose.yml exec -T frappe bash /usr/local/bin/devcontainer-post-start.sh
+      - name: Test Ultio in the Frappe Container
+        run: |
+          cd .devcontainer
+          docker compose exec -T frappe ultio install --site tutorial --dry-run
+          docker compose exec -T frappe test ! -e /workspace/development/.venv
+          docker compose exec -T -e UV_PROJECT_ENVIRONMENT=/tmp/ultio-ci frappe uv run --locked --group dev pytest tests
 
       - name: Teardown Dev Container Stack
         if: always()
