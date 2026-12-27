@@ -4,9 +4,11 @@ Ultio manages **Frappe v15 and ERPNext v15** development in a VS Code Dev Contai
 
 This branch uses Python 3.11, Node.js 20 and MariaDB 10.6. Keep a separate bench directory for each Frappe major version.
 
+Looking to deploy on a server? See the [separate deployment guide](deployment/README.md).
+
 [First launch](#first-launch) · [Choose a workflow](#choose-a-workflow) · [Terminal controls](#terminal-controls) · [Automation](#automation) · [Installation order](#installation-order) · [Test the manager](#test-the-manager)
 
-## 🚀 Quick start
+## 🚀 Development quick start
 
 ### 1. Open the Environment
 
@@ -46,14 +48,14 @@ Ultio opens the **Dashboard**. This example shows a new bench with all three ser
 | > Dashboard     | Development bench                                     |
 |   Setup         | New   /workspace/development/frappe-bench             |
 |   Applications  | Frappe target 15 / Python 3.11.6 / 0 registered apps  |
-|   Git refs      | Sites   None yet                                      |
+|   Switch refs   | Sites   None yet                                      |
 |   Settings      |                                                       |
 |   Logs          | Services                                              |
 |                 | mariadb        reachable                              |
 |                 | redis-cache    reachable                              |
 |                 | redis-queue    reachable                              |
 |                 |                                                       |
-|                 | [ Set up ]    [ Start bench ]    [ Refresh ]          |
+|                 | [Set up]  [Start bench]  [Switch refs]  [Refresh]     |
 +-----------------+-------------------------------------------------------+
 | Ctrl+Q Quit    F2 Review    F3 Logs    F4 Theme    F5 Display           |
 +-------------------------------------------------------------------------+
@@ -81,7 +83,7 @@ Keep both checkboxes selected to load demo data and start Bench. Check the app c
 |   Dashboard     | What do you want to do?                               |
 | > Setup         | [ Install apps and set up sites               v ]     |
 |   Applications  |                                                       |
-|   Git refs      | Site profiles                                         |
+|   Switch refs   | Site profiles                                         |
 |   Settings      | [x] tutorial   /   tutorial.localhost                 |
 |   Logs          |                                                       |
 |                 | [x] Run setup wizard with demo data                   |
@@ -181,7 +183,7 @@ Start from the [Dashboard](#first-launch). Every path opens **Review changes** b
 flowchart TD
     home["Dashboard"] -->|Set up| setup["Setup"]
     home -->|Start bench| review["Review changes"]
-    home -->|Git refs| refs["Choose one profile"]
+    home -->|Switch refs| refs["Choose a site JSON file and check app targets"]
     setup -->|Install apps and set up sites| profile["Select site profiles"]
     profile --> apps["Choose apps"]
     setup -->|Fetch and register apps only| apps
@@ -205,15 +207,37 @@ Select **Run** to register the app in the bench. This leaves site databases unch
 | Settings | Set the bench directory, database and administrator password. Enable the PostgreSQL service in Compose before selecting it. |
 | Setup | Install a site profile, create sites without apps, create one clean site or fetch apps only. Ultio hides profiles that specify another Frappe or ERPNext major version. |
 | Applications | Search by app name or branch. **Select all** and **Clear** affect visible rows only. |
-| Git refs | Select one profile to switch existing repositories. Choose whether to fetch first or continue after a failure. |
+| Switch refs | Choose one site JSON file and review its branches and tags for existing repositories. |
 | Review | Check the plan before running it. Use **Back** to change your selection. |
 | Logs | See the current step, elapsed time, progress and the last 5,000 lines of output. |
 
 **App selection and site profiles serve different purposes.** The [app catalog](development/scripts/apps/apps.json) lists repositories Ultio can fetch into the bench. The [site profile](development/scripts/sites/tutorial.json) lists apps and Git refs for a site. Each required app must already exist in the bench or be selected for retrieval.
 
-**Switching Git refs affects every site on the bench.** Ultio checks for changes to tracked files before checkout. Switching refs leaves site databases and built assets unchanged.
-
 **Stop** interrupts active processes and keeps completed changes. **Review again** lets you check the plan after an error or interruption. Inspect any partially created site first. Ultio skips site directories that already exist.
+
+### Switch app branches and tags without installing anything
+
+1. Open `ultio` in the development container and choose **Switch refs** on the dashboard or sidebar.
+2. Select one file from [development/scripts/sites](development/scripts/sites). Ultio reads each app’s `name` and `branch` from that file. The `branch` field accepts a branch name or a tag. Your Setup selections stay separate.
+3. Check the targets. Clear **Fetch branches and tags first** to use local refs only. Choose **Review** or press **F2**, then select **Run**.
+
+```text
+Switch app branches and tags
+Existing repositories only. No installation, build or migration.
+[ tutorial.json   ·   tutorial.localhost                  v ]
+
+  frappe   →   v15.107.2
+  erpnext   →   v15.107.0
+  hrms   →   v15.50.0
+  airplane_mode   →   main
+  commit   →   main
+
+[x] Fetch branches and tags first
+[ ] Continue if a repository fails
+[ Review ]
+```
+
+**Changing an app affects every site on the same Bench.** Ultio checks for tracked edits before each checkout. A missing repository or a failed checkout stops the run unless you select **Continue if a repository fails**. Earlier checkouts stay in place. Ultio leaves site databases, dependencies and built assets unchanged.
 
 ### Terminal controls
 

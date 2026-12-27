@@ -1,0 +1,73 @@
+# Based on https://github.com/frappe/frappe_docker/blob/main/compose.yaml
+# Ultio combines these services with one architecture file.
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+
+x-redis: &redis
+  <<: *service
+  image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+
+services:
+  mariadb:
+    networks:
+      default:
+        aliases: [db]
+    <<: *service
+    image: mariadb:10.11@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+    environment:
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 15s
+
+  redis-cache:
+    <<: *redis
+  redis-queue:
+    <<: *redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - queue:/data
+
+  bench:
+    <<: *service
+    image: ${ULTIO_IMAGE:?Use ultio deploy}
+    working_dir: /home/frappe/frappe-bench
+    init: true
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites
+      - ./provision.py:/opt/ultio/provision.py:ro
+    depends_on:
+      mariadb: {condition: service_healthy}
+      redis-cache: {condition: service_healthy}
+      redis-queue: {condition: service_healthy}
+
+secrets:
+  db_password:
+    file: ${ULTIO_DB_FILE:?Set a database secret file}
+
+volumes:
+  database:
+    labels:
+      io.ultio.image: ${ULTIO_IMAGE}
+  sites:
+    labels:
+      io.ultio.image: ${ULTIO_IMAGE}
+  queue:

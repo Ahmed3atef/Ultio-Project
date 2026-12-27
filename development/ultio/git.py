@@ -64,7 +64,10 @@ def switch(run: Runner, site: Site, fetch: bool, keep_going: bool) -> None:
             if fetch:
                 transfer(run, repo, "fetch", "--all", "--tags", "--prune")
             if app.branch not in (current, "HEAD"):
-                _checkout(run, repo, app.branch)
+                if fetch:
+                    _resolve(run, repo, app.branch)
+                else:
+                    _checkout(run, repo, app.branch)
             switched += 1
         except RuntimeError as exc:
             run.check_cancelled()
@@ -80,9 +83,12 @@ def switch(run: Runner, site: Site, fetch: bool, keep_going: bool) -> None:
 def checkout(run: Runner, app: App) -> None:
     """During setup, fetch a missing branch or tag even if the remote tracks just one branch."""
     repo, current = _prepare(run, app)
-    ref = app.branch
-    if ref in (current, "HEAD"):
-        return
+    if app.branch not in (current, "HEAD"):
+        _resolve(run, repo, app.branch)
+
+
+def _resolve(run: Runner, repo: Path, ref: str) -> None:
+    """Fetch the requested ref explicitly if the clone tracks only one branch."""
     prefixes = ("heads", "tags", "remotes/origin", "remotes/upstream")
     targets = [f"refs/{prefix}/{ref}" for prefix in prefixes]
     refs = run.cmd("git", "for-each-ref", "--format=%(refname)", *targets, cwd=repo, quiet=True)
