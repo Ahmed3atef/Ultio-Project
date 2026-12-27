@@ -32,7 +32,7 @@ NAV = {
     "home": "Dashboard",
     "setup": "Setup",
     "apps": "Applications",
-    "git": "Git refs",
+    "git": "Switch refs",
     "settings": "Settings",
     "logs": "Logs",
 }
@@ -69,6 +69,7 @@ class Ultio(App):
             with ContentSwitcher(initial="home"):
                 yield from views.dashboard()
                 yield from views.setup(self.profiles)
+                yield from views.switch_refs(self.profiles)
                 yield from views.settings(self.bench)
                 yield from views.execution()
         yield Footer()
@@ -81,6 +82,8 @@ class Ultio(App):
     def _show(self, page: str) -> None:
         if self.runner:
             page = "logs"
+        elif page == "setup" and self.query_one("#mode", Select).value == "switch-refs":
+            page = "git"
         self.query_one(ContentSwitcher).current = page
         for key in NAV:
             self.query_one(f"#nav-{key}").set_class(page == key, "active")
@@ -91,9 +94,12 @@ class Ultio(App):
             self._health(str(self.query_one("#db", Select).value))
         if page == "setup":
             self._mode()
+        if page == "git":
+            self._ref_targets()
         focus = {
             "home": "new",
             "setup": "mode",
+            "git": "ref-profile",
             "apps": "search",
             "settings": "bench",
             "review": "back",
@@ -113,25 +119,31 @@ class Ultio(App):
 
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.select.id == "mode":
-            self._mode()
+            if event.value == "switch-refs" and self.query_one(ContentSwitcher).current == "setup":
+                self._show("git")
+            else:
+                self._mode()
+        elif event.select.id == "ref-profile":
+            self._ref_targets()
+
+    def _ref_targets(self) -> None:
+        site = self.profiles.get(str(self.query_one("#ref-profile", Select).value))
+        targets = "\n".join(f"{app.name}   →   {app.branch}" for app in site.apps) if site else ""
+        self.query_one("#ref-targets", Static).update(targets)
+        self.query_one("#review-refs").disabled = not site
 
     def _mode(self) -> None:
         mode = self.query_one("#mode", Select).value
         for key, show in {
-            "site-label": mode in ("install", "sites-only", "switch-refs"),
-            "profiles": mode in ("install", "sites-only", "switch-refs"),
+            "site-label": mode in ("install", "sites-only"),
+            "profiles": mode in ("install", "sites-only"),
             "clean": mode == "clean",
             "wizard": mode == "install",
             "auto": mode in ("install", "clean", "sites-only"),
-            "fetch": mode == "switch-refs",
-            "continue": mode == "switch-refs",
             "choose": mode in ("install", "get-apps"),
             "app-count": mode in ("install", "get-apps"),
         }.items():
             self.query_one("#" + key).display = show
-        self.query_one("#site-label", Label).update(
-            "Choose one profile" if mode == "switch-refs" else "Site profiles"
-        )
         self._remember()
         self.query_one("#app-count", Static).update(
             f"{len(self.selected)} of {len(self.catalog)} apps selected"
@@ -180,7 +192,12 @@ class Ultio(App):
             plan.apps = [app for app in self.catalog if app.folder in self.selected]
         if mode == "clean":
             plan.sites = [Site(site_name=self._input("clean"))]
-        elif mode in ("install", "sites-only", "switch-refs"):
+        elif mode == "switch-refs":
+            key = self.query_one("#ref-profile", Select).value
+            if key is Select.NULL:
+                raise ValueError("Choose a site JSON file containing app refs")
+            plan.sites = [self.profiles[key]]
+        elif mode in ("install", "sites-only"):
             plan.sites = [self.profiles[key] for key in self.query_one("#profiles", SelectionList).selected]
         return plan
 
@@ -222,7 +239,7 @@ class Ultio(App):
             )
         elif self.runner:
             return
-        elif key in ("preview", "start", "retry"):
+        elif key in ("preview", "review-refs", "start", "retry"):
             self.action_review(key == "start" or (key == "retry" and self.plan.mode == "start"))
         elif key == "execute":
             self._begin()
@@ -232,9 +249,9 @@ class Ultio(App):
                 listing.select_all()
             else:
                 listing.deselect_all()
-        elif key == "git":
+        elif key in ("git", "switch"):
             self.query_one("#mode", Select).value = "switch-refs"
-            self._show("setup")
+            self._show("git")
         elif key in ("home-btn", "refresh"):
             self._show("home")
         elif key in ("new", "done", "save", "back", "setup"):
