@@ -1,0 +1,72 @@
+# Only Bench prepares sites/assets. Other processes share the volume without running the image bootstrap.
+x-process: &process
+  image: ${ULTIO_IMAGE:?Use ultio deploy}
+  working_dir: /home/frappe/frappe-bench
+  restart: unless-stopped
+  init: true
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+  depends_on:
+    bench: {condition: service_healthy}
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+
+services:
+  bench:
+    environment:
+      ULTIO_WEB_HOST: bench
+    command:
+      - python3
+      - /opt/ultio/provision.py
+      - serve
+      - env/bin/gunicorn
+      - --chdir=sites
+      - --bind=0.0.0.0:8000
+      - --workers=2
+      - --timeout=120
+      - --worker-tmp-dir=/dev/shm
+      - --preload
+      - frappe.app:application_with_statics()
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10m
+
+  bench-worker-short:
+    <<: *process
+    entrypoint: ["bench", "worker", "--queue", "short,default"]
+  bench-worker-long:
+    <<: *process
+    entrypoint: ["bench", "worker", "--queue", "long,default,short"]
+  bench-scheduler:
+    <<: *process
+    entrypoint: ["bench", "schedule"]
+  node-socketio:
+    <<: *process
+    entrypoint: ["node", "apps/frappe/socketio.js"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 9000), 3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+  nginx:
+    <<: *process
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    stop_signal: SIGQUIT
+    labels:
+      io.ultio.nginx-revision: ${ULTIO_NGINX_REVISION:-initial}
+    configs:
+      - source: nginx
+        target: /etc/nginx/conf.d/frappe.conf
+    depends_on:
+      bench: {condition: service_healthy, restart: true}
+      node-socketio: {condition: service_healthy, restart: true}
+    ports:
+      - "127.0.0.1:${ULTIO_PORT:?Set an HTTP port}:8080"
+
+configs:
+  nginx:
+    content: ${ULTIO_NGINX_CONFIG:?Use ultio deploy}

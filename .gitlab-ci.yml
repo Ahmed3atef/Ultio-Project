@@ -51,6 +51,14 @@ build:
     - echo "==> Validating .devcontainer/devcontainer.json..."
     - python3 -m json.tool .devcontainer/devcontainer.json > /dev/null
 
+    - echo "==> Validating single-server Compose configuration..."
+    - |
+      export ULTIO_IMAGE=frappe/erpnext:validation ULTIO_DB_FILE=/dev/null
+      export ULTIO_PORT=8000 ULTIO_WEB_PORT=8100 ULTIO_SOCKETIO_PORT=9100
+      export ULTIO_NGINX_CONFIG="server { listen 8080; }"
+      docker compose -f deployment/compose.yaml -f deployment/compose.standard.yaml config --quiet
+      docker compose -f deployment/compose.yaml -f deployment/compose.compact.yaml config --quiet
+
     - echo "==> Validating .devcontainer/docker-compose.yml..."
     - cd .devcontainer
     - docker compose config --quiet

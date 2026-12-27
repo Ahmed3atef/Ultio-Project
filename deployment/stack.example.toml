@@ -1,0 +1,24 @@
+# The version and name identify one Docker Compose project on this host.
+major = 15
+# Choose an environment and customer name before the first apply. Keep it stable.
+name = "prod-erp"
+# Standard includes Nginx and dedicated workers. Compact uses host Nginx.
+architecture = "standard"
+# Nginx listens on port. Compact also publishes web_port and socketio_port.
+port = 8015
+web_port = 8115
+socketio_port = 9115
+image = "frappe/erpnext:v15.107.0@sha256:8d75a47992cd4c84f6ea8cf9e24e1e00ae6bca9775c82f636d31fb5f9181bd6d"
+
+[[sites]]
+name = "erp.localhost"
+apps = ["erpnext"]
+
+# Optional server operations (F7). Use DNS names instead of .localhost for public HTTPS.
+# [operations]
+# email = "ops@example.com"
+# repository = "sftp:backup@vault.example.com:/data/ultio-v15-prod-erp"
+# backup_hour = 2  # UTC. Backups stop services during the local copy.
+# cpu_percent = 90
+# ram_percent = 90
+# disk_percent = 90
