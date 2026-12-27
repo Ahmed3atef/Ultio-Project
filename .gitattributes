@@ -11,3 +11,5 @@ Dockerfile* text eol=lf
 *.yaml text eol=lf
 .env* text eol=lf
 
+/deployment/ultio text eol=lf
+/deployment/Procfile text eol=lf

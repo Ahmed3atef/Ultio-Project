@@ -52,6 +52,7 @@ def dashboard() -> ComposeResult:
         with Horizontal():
             yield Button("Set up", id="new", variant="primary")
             yield Button("Start bench", id="start")
+            yield Button("Switch refs", id="switch")
             yield Button("Refresh", id="refresh")
 
 
@@ -99,8 +100,6 @@ def setup(available: dict[str, Site]) -> ComposeResult:
             "Run setup wizard with demo data", os.getenv("WAIT_FOR_INITIAL_SETUP", "1") == "1", id="wizard"
         )
         yield Checkbox("Start Bench after setup", True, id="auto")
-        yield Checkbox("Fetch branches and tags first", True, id="fetch")
-        yield Checkbox("Continue if a repository fails", False, id="continue")
         yield Static(id="app-count")
         with Horizontal():
             yield Button("Choose apps", id="choose")
@@ -113,6 +112,24 @@ def setup(available: dict[str, Site]) -> ComposeResult:
             yield Button("Select all", id="all")
             yield Button("Clear", id="clear")
             yield Button("Done", id="done", variant="primary")
+
+
+def switch_refs(available: dict[str, Site]) -> ComposeResult:
+    choices = [(f"{name}.json   ·   {site.site_name}", name) for name, site in available.items() if site.apps]
+    with VerticalScroll(id="git"):
+        yield Label("Switch app branches and tags", classes="title")
+        yield Static("Existing repositories only. No installation, build or migration.")
+        yield Select(
+            choices,
+            prompt="Choose one site JSON file" if choices else "No site profiles with app refs",
+            value=choices[0][1] if len(choices) == 1 else Select.NULL,
+            disabled=not choices,
+            id="ref-profile",
+        )
+        yield Static(id="ref-targets", markup=False)
+        yield Checkbox("Fetch branches and tags first", True, id="fetch")
+        yield Checkbox("Continue if a repository fails", False, id="continue")
+        yield Button("Review", id="review-refs", variant="primary")
 
 
 def settings(bench: Path) -> ComposeResult:
