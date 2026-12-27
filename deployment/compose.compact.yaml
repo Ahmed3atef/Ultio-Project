@@ -1,0 +1,16 @@
+services:
+  bench:
+    command: ["python3", "/opt/ultio/provision.py", "serve"]
+    environment:
+      BACKEND: "127.0.0.1:8000"
+    volumes:
+      - ./Procfile:/home/frappe/frappe-bench/Procfile:ro
+    ports:
+      - "127.0.0.1:${ULTIO_WEB_PORT:?Set a web port}:8000"
+      - "127.0.0.1:${ULTIO_SOCKETIO_PORT:?Set a Socket.IO port}:9000"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; [socket.create_connection(('127.0.0.1', p), 3).close() for p in (8000, 9000)]"]
+      interval: 5s
+      timeout: 7s
+      retries: 24
+      start_period: 10m

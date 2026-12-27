@@ -1,0 +1,23 @@
+map $http_upgrade $ultio_{variable}_connection {{ default upgrade; '' close; }}
+server {{
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name {names};
+    if ($host !~ "^(?:{hosts})$") {{ return 444; }}
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_certificate /etc/letsencrypt/live/{project}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{project}/privkey.pem;
+
+    client_max_body_size 50m;
+    location / {{
+        proxy_pass http://127.0.0.1:{port};
+        proxy_http_version 1.1;
+        proxy_read_timeout 120s;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $ultio_{variable}_connection;
+    }}
+}}

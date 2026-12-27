@@ -1,0 +1,10 @@
+# Managed by Ultio for {project}
+server {{
+    listen 80;
+    listen [::]:80;
+    server_name {names};
+    if ($host !~ "^(?:{hosts})$") {{ return 444; }}
+    location ^~ /.well-known/acme-challenge/ {{ root {webroot}; }}
+    location / {{ {redirect} }}
+}}
+{tls}

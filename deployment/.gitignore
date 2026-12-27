@@ -1,0 +1,8 @@
+*.toml
+!stack.example.toml
+!pyproject.toml
+.venv/
+.pytest_cache/
+*.conf
+__pycache__/
+.ruff_cache/

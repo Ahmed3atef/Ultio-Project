@@ -43,6 +43,18 @@ jobs:
           cd .devcontainer
           docker compose config --quiet
 
+      - name: Validate single-server Compose configuration
+        env:
+          ULTIO_IMAGE: frappe/erpnext:validation
+          ULTIO_PORT: "8000"
+          ULTIO_NGINX_CONFIG: "server { listen 8080; }"
+          ULTIO_WEB_PORT: "8100"
+          ULTIO_SOCKETIO_PORT: "9100"
+          ULTIO_DB_FILE: /dev/null
+        run: |
+          docker compose -f deployment/compose.yaml -f deployment/compose.standard.yaml config --quiet
+          docker compose -f deployment/compose.yaml -f deployment/compose.compact.yaml config --quiet
+
       - name: Build Docker Image
         run: |
           echo "==> Building Docker image from .devcontainer..."

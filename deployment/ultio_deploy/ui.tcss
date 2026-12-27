@@ -1,0 +1,22 @@
+Screen { background: $surface; }
+#brand { background: $boost; color: $accent; width: 100%; text-style: bold; padding: 0 2; }
+.title { text-style: bold; color: $accent; margin: 1 0; }
+Horizontal { height: auto; }
+Button { min-width: 10; margin-right: 1; }
+Checkbox { height: auto; border: none; padding: 0; margin-bottom: 1; }
+Decision { align: center middle; background: $background 65%; }
+Decision Vertical { width: 56; max-width: 95%; height: auto; background: $panel; padding: 1 2; border: round $accent; }
+Decision Horizontal { margin-top: 1; }
+DisplayOptions { align: right bottom; background: $background 35%; }
+DisplayOptions Vertical { margin: 0 1 1 0; padding: 0 2 1 2; width: 32; height: auto; background: $panel; border: round $accent; }
+Screen.compact .title { margin: 0; }
+Screen.compact Checkbox { margin: 0; }
+ResourceMonitor { background: $surface; }
+ResourceMonitor #meter-title { padding: 0 2; background: $boost; color: $accent; text-style: bold; }
+ResourceMonitor VerticalScroll { height: 1fr; padding: 0 1; }
+ResourceMonitor Horizontal { padding: 0 1; }
+ResourceMonitor Button { width: 1fr; min-width: 9; }
+OperationsMenu { background: $surface; }
+OperationsMenu #ops-title { background: $boost; color: $accent; padding: 0 1; text-style: bold; }
+OperationsMenu VerticalScroll { padding: 0 2; }
+OperationsMenu Button { width: 100%; height: 1; border: none; margin: 0 0 1 0; }
