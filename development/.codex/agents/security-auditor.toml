@@ -1,4 +1,4 @@
-# Generated from .agents/roles/security-auditor.md by .agents/sync.sh. Do not edit.
+# Generated from .agents/roles/security-auditor.md by .agents/sync.py. Do not edit.
 name = "security-auditor"
 description = "Read-only security audit of a custom Frappe app or change (SQL injection, SSTI, XSS, CSRF, auth and permission bypass, IDOR, SSRF). Use when the user asks for an audit or a change touches whitelisted methods, permissions or raw SQL."
 developer_instructions = '''

@@ -11,3 +11,6 @@ development/.agents/skills/
 development/.agents/.skills-updated
 development/.claude/skills/
 development/.archify/
+development/.venv/
+development/.pytest_cache/
+.ruff_cache/
