@@ -4,7 +4,7 @@ Ultio manages **Frappe v15 and ERPNext v15** development in a VS Code Dev Contai
 
 This branch uses Python 3.11, Node.js 20 and MariaDB 10.6. Keep a separate bench directory for each Frappe major version.
 
-[Terminal controls](#terminal-controls) · [Automation](#automation) · [Installation order](#installation-order) · [Test the manager](#test-the-manager)
+[First launch](#first-launch) · [Choose a workflow](#choose-a-workflow) · [Terminal controls](#terminal-controls) · [Automation](#automation) · [Installation order](#installation-order) · [Test the manager](#test-the-manager)
 
 ## 🚀 Quick start
 
@@ -35,19 +35,66 @@ cd /workspace/development
 ultio
 ```
 
-The image build uses its Python and `uv` to install Ultio, Textual, Rich and Pydantic from `development/uv.lock` in `/home/frappe/.local/share/ultio/venv`. Run `ultio` directly. It needs no activation or package downloads to open, and the only Python environment in the workspace is `frappe-bench/env` once Bench is initialized.
+#### First launch
 
-Changes to `development/ultio/` take effect on the next launch. Rebuild the container after changing dependencies or the entry point in `development/pyproject.toml` or updating `development/uv.lock`.
+Ultio opens the **Dashboard**. This example shows a new bench with all three services reachable. The diagrams omit tool paths and some spacing.
 
-1. On **Dashboard**, select **Set up**.
-2. Choose **Install apps and set up sites** and select the **tutorial** profile.
-3. Select **Choose apps**. By default, Ultio selects the entire catalog and reuses installed apps.
-4. To fetch only the tutorial apps, leave the search field empty and select **Clear**.
-5. Select `frappe`, `erpnext`, `hrms`, `airplane_mode` and `commit`. Select **Done**.
-6. Keep **Run setup wizard with demo data** and **Start Bench after setup** selected.
-7. Select **Review**. Check the bench directory, site name and app versions before you select **Run**.
+```text
++-------------------------------------------------------------------------+
+| ULTIO    /    Frappe 15                                                 |
++-----------------+-------------------------------------------------------+
+| > Dashboard     | Development bench                                     |
+|   Setup         | New   /workspace/development/frappe-bench             |
+|   Applications  | Frappe target 15 / Python 3.11.6 / 0 registered apps  |
+|   Git refs      | Sites   None yet                                      |
+|   Settings      |                                                       |
+|   Logs          | Services                                              |
+|                 | mariadb        reachable                              |
+|                 | redis-cache    reachable                              |
+|                 | redis-queue    reachable                              |
+|                 |                                                       |
+|                 | [ Set up ]    [ Start bench ]    [ Refresh ]          |
++-----------------+-------------------------------------------------------+
+| Ctrl+Q Quit    F2 Review    F3 Logs    F4 Theme    F5 Display           |
++-------------------------------------------------------------------------+
+```
 
-Follow progress in **Logs**. Use **Stop** to stop Bench when you finish.
+Press **Enter** to activate **Set up**. Use **Tab** to move between controls. In a list, use the **arrow keys** to move and **Space** to toggle a row. You can also click the controls.
+
+- If a service shows `unreachable`, check its container and select **Refresh**.
+- If the dashboard shows `Existing`, select **Start bench** to review and start it. This button is disabled for a new bench.
+- To add apps to an existing bench, see [Choose a workflow](#choose-a-workflow).
+
+#### Select the tutorial apps
+
+1. In **Setup**, choose **Install apps and set up sites**. Leave only **tutorial** checked under **Site profiles**.
+2. Select **Choose apps**. Ultio starts with the entire catalog selected.
+3. Empty the search field and select **Clear**. With a search filter, **Clear** affects only visible rows.
+4. Check `frappe`, `erpnext`, `hrms`, `airplane_mode` and `commit`. Select **Done** to return to **Setup**.
+
+Keep both checkboxes selected to load demo data and start Bench. Check the app count against this example. The total changes if you edit the catalog.
+
+```text
++-------------------------------------------------------------------------+
+| ULTIO    /    Frappe 15                                                 |
++-----------------+-------------------------------------------------------+
+|   Dashboard     | What do you want to do?                               |
+| > Setup         | [ Install apps and set up sites               v ]     |
+|   Applications  |                                                       |
+|   Git refs      | Site profiles                                         |
+|   Settings      | [x] tutorial   /   tutorial.localhost                 |
+|   Logs          |                                                       |
+|                 | [x] Run setup wizard with demo data                   |
+|                 | [x] Start Bench after setup                           |
+|                 | 5 of 12 apps selected                                 |
+|                 |                                                       |
+|                 | [ Choose apps ]    [ Review ]                         |
++-------------------------------------------------------------------------+
+```
+
+Select **Review** or press **F2**. Check the bench path, `tutorial.localhost` and the app versions. Select **Back** to edit the plan or **Run** to apply it.
+
+Ultio opens **Logs** automatically. Keep Bench running while you use the site. Select **Stop** when you finish.
 
 ### 3. Access Your Site
 
@@ -125,6 +172,32 @@ frappe-bench/env/bin/python scripts/run_tests.py --site tutorial.localhost \
 ## Ultio terminal interface
 
 Run `ultio` from `/workspace/development` in an interactive terminal. The manager supports Python 3.11 and later. Use the Python version in the branch’s container for Frappe.
+
+### Choose a workflow
+
+Start from the [Dashboard](#first-launch). Every path opens **Review changes** before Ultio runs a command.
+
+```mermaid
+flowchart TD
+    home["Dashboard"] -->|Set up| setup["Setup"]
+    home -->|Start bench| review["Review changes"]
+    home -->|Git refs| refs["Choose one profile"]
+    setup -->|Install apps and set up sites| profile["Select site profiles"]
+    profile --> apps["Choose apps"]
+    setup -->|Fetch and register apps only| apps
+    apps -->|Done| ready["Setup with your selection"]
+    refs -->|Review| review
+    ready -->|Review| review
+    review -->|Run| logs["Logs"]
+    logs -->|After completion or Stop| done["Return to Dashboard"]
+```
+
+**Adding one app?** In **Setup**, select **Fetch and register apps only**, then **Choose apps**. With an empty search field, select **Clear**. Check the app, select **Done**, then **Review**.
+
+- **Fetch** lists repositories missing from the bench.
+- **Check and reuse** lists existing repositories.
+
+Select **Run** to register the app in the bench. This leaves site databases unchanged. See [Installation order](#installation-order) for the command to enable the app on a site.
 
 | Screen | What you can do |
 |---|---|
@@ -214,6 +287,10 @@ When setting up a new site, Ultio installs each profile app on that site. Only p
 `get-apps` leaves existing site databases unchanged. To enable a registered app on an existing local site, run `bench --site <site-name> install-app <app-name>` from the bench directory.
 
 ### Test the manager
+
+The image build uses its Python and `uv` to install Ultio, Textual, Rich and Pydantic from `development/uv.lock` in `/home/frappe/.local/share/ultio/venv`. Run `ultio` directly. It needs no activation or package downloads to open, and the only Python environment in the workspace is `frappe-bench/env` once Bench is initialized.
+
+Changes to `development/ultio/` take effect on the next launch. Rebuild the container after changing dependencies or the entry point in `development/pyproject.toml` or updating `development/uv.lock`.
 
 From `/workspace/development`, run the tests in a separate temporary environment to keep test packages outside the workspace.
 
