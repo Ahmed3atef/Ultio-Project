@@ -66,7 +66,7 @@ def render_codex(meta: dict, body: str) -> str:
             f"{', '.join(meta['skills'])}."
         )
     return (
-        f"# Generated from .agents/roles/{meta['name']}.md by .agents/sync.sh. Do not edit.\n"
+        f"# Generated from .agents/roles/{meta['name']}.md by .agents/sync.py. Do not edit.\n"
         f"name = {json.dumps(meta['name'])}\n"
         f"description = {json.dumps(meta['description'])}\n"
         f"developer_instructions = '''\n{instructions}\n'''\n"

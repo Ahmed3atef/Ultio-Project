@@ -73,7 +73,7 @@ def get_module(file: str) -> str:
 def choose_site() -> str:
     sites = sorted(config.parent.name for config in SITES_DIR.glob("*/site_config.json"))
     if not sites:
-        sys.exit(f"No site found in {SITES_DIR}. Run installer.sh first.")
+        sys.exit(f"No site found in {SITES_DIR}. Start Ultio with `ultio` first.")
     for index, site in enumerate(sites, start=1):
         print(f"{index:2d}) {site}")
     while True:

@@ -1,0 +1,28 @@
+[project]
+name = "ultio"
+version = "0.1.0"
+description = "Frappe development environment manager"
+requires-python = ">=3.11"
+dependencies = ["textual>=6,<9", "rich>=14,<16", "pydantic>=2.10,<3"]
+
+[project.scripts]
+ultio = "ultio.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.12"]
+
+[tool.uv]
+default-groups = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
