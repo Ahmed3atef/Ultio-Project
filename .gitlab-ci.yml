@@ -37,7 +37,7 @@ variables:
       when: never
     - when: on_success
   before_script:
-    - apk add --no-cache python3 bash curl > /dev/null
+    - apk add --no-cache python3 curl > /dev/null
     - docker info > /dev/null
     - docker compose version
 
@@ -112,20 +112,19 @@ test-containers:
 
     - echo "==> Test Pre-installed Tools in Frappe Container (glab, pre-commit, uv, python, node)..."
     - |
-      docker compose exec -T frappe bash -c "
-        set -eu
-        echo 'Checking Git:' && git --version
-        echo 'Checking GitLab CLI:' && glab --version
-        echo 'Checking GitHub CLI (if present):' && (command -v gh >/dev/null 2>&1 && gh --version || echo 'gh not installed (glab is primary)')
-        echo 'Checking pre-commit:' && pre-commit --version
-        echo 'Checking uv:' && uv --version
-        echo 'Checking Python:' && python3 --version
-        echo 'Checking Node:' && node -v
-      "
+      for tool in git glab pre-commit uv python3 node; do
+        docker compose exec -T frappe "$tool" --version
+      done
+      docker compose exec -T frappe gh --version || echo 'gh not installed (glab is primary)'
 
     - echo "==> Test Dev Container Lifecycle Scripts..."
-    - docker compose exec -T frappe bash /usr/local/bin/devcontainer-post-create.sh
-    - docker compose exec -T frappe bash /usr/local/bin/devcontainer-post-start.sh
+    - docker compose exec -T frappe python3 /usr/local/bin/devcontainer-lifecycle.py create
+    - docker compose exec -T frappe python3 /usr/local/bin/devcontainer-lifecycle.py start
+
+    - echo "==> Test Ultio in the Frappe Container..."
+    - docker compose exec -T frappe ultio install --site tutorial --dry-run
+    - docker compose exec -T frappe test ! -e /workspace/development/.venv
+    - docker compose exec -T -e UV_PROJECT_ENVIRONMENT=/tmp/ultio-ci frappe uv run --locked --group dev pytest tests
 
   after_script:
     - echo "==> Teardown Dev Container Stack..."
@@ -146,12 +145,12 @@ skills-update:
     GITLAB_TOKEN: $SKILLS_BOT_TOKEN
     GITLAB_HOST: $CI_SERVER_HOST
   before_script:
-    - apk add --no-cache bash git nodejs npm python3 findutils > /dev/null
+    - apk add --no-cache git nodejs npm python3 > /dev/null
   script:
     - cd development
-    - bash .agents/sync.sh restore
+    - python3 .agents/sync.py restore
     - cp -r .agents/skills /tmp/skills-before
-    - bash .agents/sync.sh update
+    - python3 .agents/sync.py update
     - |
       if git diff --quiet -- skills-lock.json; then
         echo "All skills are up to date."

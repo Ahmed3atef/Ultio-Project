@@ -44,16 +44,24 @@ RUN uv tool install pre-commit
 # pyright serves the pyright-lsp Claude Code plugin; the agent home folders must exist so their volumes are owned by frappe
 RUN uv tool install pyright && mkdir -p /home/frappe/.claude /home/frappe/.codex /home/frappe/.gemini
 
-# Switch to root to expose pre-commit in /usr/local/bin and install lifecycle scripts
+# Use the Bench image's uv and Python. Keep Ultio isolated from Bench and the workspace.
+COPY --chown=frappe:frappe development/pyproject.toml development/uv.lock /workspace/development/
+RUN uv --version && UV_PROJECT_ENVIRONMENT=/home/frappe/.local/share/ultio/venv \
+    uv sync --directory /workspace/development --locked --no-python-downloads --python python3 --no-install-project
+
+# Install editable at the bind mount path so source edits are visible immediately.
+COPY --chown=frappe:frappe development/ultio/ /workspace/development/ultio/
+RUN UV_PROJECT_ENVIRONMENT=/home/frappe/.local/share/ultio/venv \
+    uv sync --directory /workspace/development --locked --no-python-downloads --python python3
+
+# Expose only the commands, leaving the image's default Python on PATH.
 USER root
-RUN ln -sf /home/frappe/.local/bin/pre-commit /usr/local/bin/pre-commit \
+RUN ln -sf /home/frappe/.local/share/ultio/venv/bin/ultio /usr/local/bin/ultio \
+    && ln -sf /home/frappe/.local/bin/pre-commit /usr/local/bin/pre-commit \
     && ln -sf /home/frappe/.local/bin/pyright /usr/local/bin/pyright \
     && ln -sf /home/frappe/.local/bin/pyright-langserver /usr/local/bin/pyright-langserver
 
-# Copy devcontainer helper scripts into system PATH
-COPY scripts/post-create.sh /usr/local/bin/devcontainer-post-create.sh
-COPY scripts/post-start.sh /usr/local/bin/devcontainer-post-start.sh
-RUN chmod +x /usr/local/bin/devcontainer-post-create.sh /usr/local/bin/devcontainer-post-start.sh
+COPY .devcontainer/scripts/lifecycle.py /usr/local/bin/devcontainer-lifecycle.py
 
 # Revert to standard bench user
 USER frappe

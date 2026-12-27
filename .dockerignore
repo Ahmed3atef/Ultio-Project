@@ -1,0 +1,7 @@
+# Only send the files used by the devcontainer build. Exclude local benches and site data.
+**
+!.devcontainer/scripts/lifecycle.py
+!development/pyproject.toml
+!development/uv.lock
+!development/ultio/*.py
+!development/ultio/*.tcss
