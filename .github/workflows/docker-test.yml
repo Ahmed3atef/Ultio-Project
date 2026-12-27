@@ -29,15 +29,12 @@ jobs:
     name: Run & Validate Containers
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Create SSH directory for container mount
-        run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
 
       - name: Validate Dev Container & Script JSON Configurations
         run: |
@@ -64,7 +61,8 @@ jobs:
       - name: Wait for MariaDB
         timeout-minutes: 1
         run: |
-          until docker compose -f .devcontainer/docker-compose.yml exec -T mariadb mysqladmin ping -h localhost -uroot -p123 --silent 2>/dev/null; do
+          cd .devcontainer
+          until docker compose exec -T mariadb mysqladmin ping -h localhost -uroot -p123 --silent 2>/dev/null; do
             echo "Waiting for MariaDB..."
             sleep 2
           done
@@ -72,9 +70,10 @@ jobs:
 
       - name: Verify Redis Cache and Queue
         run: |
+          cd .devcontainer
           echo "==> Verifying Redis Cache & Queue..."
-          docker compose -f .devcontainer/docker-compose.yml exec -T redis-cache redis-cli ping
-          docker compose -f .devcontainer/docker-compose.yml exec -T redis-queue redis-cli ping
+          docker compose exec -T redis-cache redis-cli ping
+          docker compose exec -T redis-queue redis-cli ping
 
       - name: Test Pre-installed Tools in Frappe Container (glab, gh, uv, pre-commit)
         run: |

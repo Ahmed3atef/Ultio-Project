@@ -50,8 +50,14 @@ def configure_git() -> None:
         logger.info("No mounted host Git config. Set user.name and user.email manually.")
 
     public_key = SSH_KEY.with_suffix(".pub")
-    if not public_key.is_file():
+    try:
+        key_text = public_key.read_text().strip()
+    except FileNotFoundError:
         return
+    except PermissionError:
+        logger.warning("Skipping SSH commit signing. Cannot read %s.", public_key)
+        return
+
     signers = SSH_KEY.parent / "allowed_signers"
     settings = {
         "user.signingkey": public_key,
@@ -62,7 +68,7 @@ def configure_git() -> None:
     for key, value in settings.items():
         subprocess.run(["git", "config", "--global", key, value], cwd=HOME, check=True)
     email = git_value("--global", "user.email") or git_value("--system", "user.email") or "*"
-    signers.write_text(f'{email} namespaces="git" {public_key.read_text().strip()}\n')
+    signers.write_text(f'{email} namespaces="git" {key_text}\n')
     logger.info("Configured SSH commit signing.")
 
 

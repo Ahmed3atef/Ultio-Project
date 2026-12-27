@@ -48,6 +48,22 @@ def test_configure_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert (ssh / "allowed_signers").read_text() == 'test@example.com namespaces="git" ssh-ed25519 example\n'
 
 
+def test_configure_git_without_ssh_access(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / ".gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    (tmp_path / ".gitconfig.host").write_text("[user]\nname = Test User\n")
+    ssh = tmp_path / ".ssh"
+    ssh.mkdir(mode=0)
+    if os.access(ssh, os.X_OK):
+        pytest.skip("This user can bypass directory permissions")
+
+    lifecycle = runpy.run_path(str(LIFECYCLE))
+    lifecycle["configure_git"]()
+    assert lifecycle["git_value"]("--global", "user.name") == "Test User"
+    assert lifecycle["git_value"]("--global", "commit.gpgsign") == ""
+
+
 @pytest.fixture
 def agents(tmp_path: Path) -> Path:
     target = tmp_path / ".agents"
