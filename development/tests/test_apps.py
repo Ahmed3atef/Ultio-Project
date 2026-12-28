@@ -69,6 +69,24 @@ def test_named_app_constraints(run: Runner, monkeypatch: pytest.MonkeyPatch) -> 
     ]
 
 
+@pytest.mark.parametrize("name", ["insights", "demo"])
+@pytest.mark.parametrize("existing_repo", [False, True])
+def test_sqlglot_pin_is_relaxed_only_for_insights(
+    run: Runner, monkeypatch: pytest.MonkeyPatch, name: str, existing_repo: bool
+) -> None:
+    repo = run.bench / "apps" / name
+    if existing_repo:
+        repo.mkdir()
+    constraints = run.bench / "constraints.txt"
+    installed = "sqlglot==30.41.0\nsql_metadata==3.0.1\n"
+    monkeypatch.setattr(run, "cmd", Mock(return_value=CompletedProcess([], 0, installed)))
+
+    assert apps._install(run, App(name=name), repo, constraints)
+    pins = constraints.read_text().splitlines()
+    assert "sql_metadata==3.0.1" in pins
+    assert ("sqlglot==30.41.0" in pins) == (name != "insights")
+
+
 def test_conflicts_skip_only_affected_app(run: Runner, monkeypatch: pytest.MonkeyPatch) -> None:
     registry = run.bench / "sites/apps.txt"
     registry.write_text("frappe")
@@ -138,6 +156,46 @@ def test_switch_protects_local_edits(run: Runner, keep_going: bool) -> None:
     with pytest.raises(RuntimeError, match=expected):
         git.switch(run, profile, fetch=False, keep_going=keep_going)
     assert (repo / "edited").read_text() == "work in progress"
+
+
+@pytest.fixture
+def yarn_repo(run: Runner, monkeypatch: pytest.MonkeyPatch) -> Path:
+    repo = run.bench / "apps/demo"
+    monkeypatch.setitem(run.env, "GIT_CONFIG_GLOBAL", str(run.bench / "gitconfig"))
+    run.cmd("git", "init", "--initial-branch=main", repo)
+    for tag, version in (("previous", "old"), ("target", "current"), ("latest", "current")):
+        (repo / "yarn.lock").write_text(version)
+        (repo / "source").write_text(tag)
+        run.cmd("git", "add", "yarn.lock", "source", cwd=repo)
+        run.cmd(
+            "git", "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-m", tag, cwd=repo
+        )
+        run.cmd("git", "tag", tag, cwd=repo)
+    (repo / "yarn.lock").write_text("local")
+    return repo
+
+
+def test_setup_preserves_unstaged_yarn_lock(run: Runner, yarn_repo: Path) -> None:
+    git.checkout(run, App(name="demo", branch="target"))
+    assert (yarn_repo / "source").read_text() == "target"
+    assert (yarn_repo / "yarn.lock").read_text() == "local"
+
+
+@pytest.mark.parametrize("case", ["staged", "other_edit", "different_lock", "missing_ref", "switch"])
+def test_yarn_lock_protection(run: Runner, yarn_repo: Path, case: str) -> None:
+    if case == "staged":
+        run.cmd("git", "add", "yarn.lock", cwd=yarn_repo)
+    if case == "other_edit":
+        (yarn_repo / "source").write_text("work in progress")
+    branch = {"different_lock": "previous", "missing_ref": "missing"}.get(case, "target")
+    app = App(name="demo", branch=branch)
+    with pytest.raises(RuntimeError, match="uncommitted changes"):
+        if case == "switch":
+            git.switch(run, Site(site_name="test", apps=[app]), fetch=False, keep_going=False)
+        else:
+            git.checkout(run, app)
+    assert (yarn_repo / "yarn.lock").read_text() == "local"
+    assert git._branch(run, yarn_repo) == "main"
 
 
 def test_checkout_missing_branch_tries_tag(run: Runner, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -249,7 +249,7 @@ Existing repositories only. No installation, build or migration.
 | Arrow keys / Space / Enter | Navigate, toggle a selection or activate a control |
 | F2 | Review the current plan |
 | F3 | Open logs |
-| F4 | Switch between light and dark themes |
+| F4 | Cycle through Dark, Light, Cyberpunk 2077, and Edgerunners |
 | F5 | Set **Compact layout** and **Follow live output** |
 | Ctrl+Q | Quit while idle |
 
@@ -294,7 +294,11 @@ If a site app fails to install, automation stops by default. Use `--on-install-e
 
 Ultio initializes a missing bench and configures Redis, developer mode and tests. It overlaps up to three independent Git transfers while processing shared dependency changes in order. It uses `bench get-app` for named apps and clones URL entries on their default branches. A URL entry with `frappe_app: false` only needs Git. The installer checks editable dependencies with uv, skips conflicts and stops site setup if a core app was skipped.
 
-Full setup checks out profile refs, creates the database, installs Frappe, ERPNext and HRMS, runs the optional setup wizard and drains demo jobs. It installs the remaining apps in profile order, migrates the site and builds any pending assets. On app installation failure, the interactive workflow offers skip or rollback.
+Full setup checks out profile refs, creates the database, installs Frappe, ERPNext and HRMS, and runs the optional setup wizard.
+
+Before the wizard runs, Ultio checks the default queue and its registry of started jobs for references to missing sites. If it finds any, Ultio lists those sites and runs ERPNext’s demo function directly on the new site after the wizard finishes. It leaves the orphaned jobs untouched. Otherwise, the default worker processes the demo job. In both cases, setup stops if the demo company or its submitted demo transactions are missing.
+
+Ultio then installs the remaining apps in profile order, migrates the site and builds any pending assets. On app installation failure, the interactive workflow offers skip or rollback.
 
 ### Add an app to an existing bench
 

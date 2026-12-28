@@ -87,7 +87,7 @@ def _needed(run: Runner, apps: list[App]) -> dict[str, App]:
 
 def _install(run: Runner, app: App, repo: Path, constraints: Path) -> bool:
     if not repo.is_dir():
-        _constraints(run, constraints)
+        _constraints(run, constraints, repo.name)
         env = {"UV_CONSTRAINT": str(constraints), "PIP_CONSTRAINT": str(constraints)}
         branch = ["--branch", app.branch] if app.branch else []
         run.cmd("bench", "get-app", app.name, *branch, env=env)
@@ -102,7 +102,7 @@ def _register(run: Runner, repo: Path, constraints: Path) -> bool:
     entries = registry.read_text() if registry.exists() else ""
     registered = repo.name in entries.splitlines()
     python = run.bench / "env/bin/python"
-    _constraints(run, constraints)
+    _constraints(run, constraints, repo.name)
     args = ["--python", python, "--constraint", constraints, "--editable", repo]
     if (repo / "requirements.txt").is_file():
         args.extend(["--requirement", repo / "requirements.txt"])
@@ -123,7 +123,7 @@ def _register(run: Runner, repo: Path, constraints: Path) -> bool:
     return True
 
 
-def _constraints(run: Runner, destination: Path) -> None:
+def _constraints(run: Runner, destination: Path, app_name: str) -> None:
     pins = set()
     names = set()
     for repo in (run.bench / "apps").iterdir():
@@ -141,7 +141,11 @@ def _constraints(run: Runner, destination: Path) -> None:
             if line and not line.startswith("#") and not (match and match[1].lower() in names):
                 pins.add(line)
 
-    pins.update(_pins(run))
+    installed = _pins(run)
+    if app_name == "insights":
+        # Insights requires a narrower sqlglot range than Frappe's sql_metadata dependency.
+        installed = {pin for pin in installed if not pin.lower().startswith("sqlglot==")}
+    pins.update(installed)
     destination.write_text("".join(f"{pin}\n" for pin in sorted(pins)))
 
 
