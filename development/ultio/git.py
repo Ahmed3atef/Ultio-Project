@@ -2,7 +2,8 @@
 
 transfer retries interrupted network operations and refresh updates the refspec.
 switch applies a profile to existing repositories and checkout resolves missing
-site refs. _prepare validates the working tree and logs shared-bench changes.
+site refs. _prepare checks local edits and logs shared-bench changes.
+_same_yarn_lock compares the tracked lockfile across revisions.
 """
 
 import time
@@ -82,7 +83,7 @@ def switch(run: Runner, site: Site, fetch: bool, keep_going: bool) -> None:
 
 def checkout(run: Runner, app: App) -> None:
     """During setup, fetch a missing branch or tag even if the remote tracks just one branch."""
-    repo, current = _prepare(run, app)
+    repo, current = _prepare(run, app, setup=True)
     if app.branch not in (current, "HEAD"):
         _resolve(run, repo, app.branch)
 
@@ -119,13 +120,15 @@ def _checkout(run: Runner, repo: Path, *args: str) -> None:
         mark_pending(run.bench, repo.name)
 
 
-def _prepare(run: Runner, app: App) -> tuple[Path, str]:
+def _prepare(run: Runner, app: App, *, setup: bool = False) -> tuple[Path, str]:
     repo = run.bench / "apps" / app.folder
     _require_repository(repo)
     ref = app.branch
     if run.cmd("git", "check-ref-format", f"refs/heads/{ref}", cwd=repo, quiet=True, check=False).returncode:
         raise RuntimeError(f"Invalid ref for {app.folder}: {ref}")
-    if run.cmd("git", "status", "--porcelain", "-uno", cwd=repo, quiet=True).stdout.strip():
+    status = run.cmd("git", "status", "--porcelain", "-uno", cwd=repo, quiet=True).stdout.rstrip("\n")
+    # Yarn can rewrite the root lockfile during installation. The leading space means unstaged.
+    if status and not (setup and status == " M yarn.lock" and _same_yarn_lock(run, repo, ref)):
         raise RuntimeError(f"{app.folder} has uncommitted changes. Commit or stash them first.")
     current = (
         _branch(run, repo)
@@ -136,6 +139,13 @@ def _prepare(run: Runner, app: App) -> tuple[Path, str]:
     if ref not in (current, "HEAD") and any((run.bench / "sites").glob("*/site_config.json")):
         run.log(f"Warning: switching {app.folder} affects all sites on this bench.")
     return repo, current
+
+
+def _same_yarn_lock(run: Runner, repo: Path, ref: str) -> bool:
+    diff = run.cmd(
+        "git", "diff", "--quiet", "HEAD", ref, "--", "yarn.lock", cwd=repo, quiet=True, check=False
+    )
+    return diff.returncode == 0
 
 
 def _require_repository(repo: Path) -> None:

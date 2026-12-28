@@ -17,7 +17,6 @@ from textual.widgets import (
     Input,
     Label,
     ProgressBar,
-    RichLog,
     Select,
     SelectionList,
     Static,
@@ -26,6 +25,7 @@ from textual.widgets import (
 from . import views
 from .config import CATALOG, MAJOR, Site, catalog, profiles
 from .runner import Cancelled, Runner
+from .themes import CUSTOM_THEMES, NEXT_THEME
 from .workflow import Plan
 
 NAV = {
@@ -50,6 +50,8 @@ class Ultio(App):
 
     def __init__(self, bench: Path, apps_file: Path = CATALOG):
         super().__init__()
+        for theme in CUSTOM_THEMES:
+            self.register_theme(theme)
         self.bench = bench
         self.catalog = catalog(apps_file)
         self.profiles = profiles()
@@ -57,6 +59,7 @@ class Ultio(App):
         self.visible_apps = set()
         self.plan = None
         self.runner = None
+        self._log_bench = None
         self.started = 0.0
         self.step = ""
 
@@ -75,6 +78,7 @@ class Ultio(App):
         yield Footer()
 
     def on_mount(self) -> None:
+        self.query_one("#live-line").display = False
         self._filter("")
         self._show("home")
         self.set_interval(1, self._clock)
@@ -96,6 +100,8 @@ class Ultio(App):
             self._mode()
         if page == "git":
             self._ref_targets()
+        if page == "logs" and not self.runner:
+            self._restore_logs()
         focus = {
             "home": "new",
             "setup": "mode",
@@ -217,8 +223,21 @@ class Ultio(App):
     def action_logs(self) -> None:
         self._show("logs")
 
+    def _restore_logs(self) -> None:
+        self.query_one("#progress").display = False
+        bench = Path(self._input("bench")).expanduser().resolve()
+        if bench == self._log_bench:
+            return
+        self.query_one("#retry").disabled = True
+        try:
+            status = self.query_one(views.OutputLog).restore(bench)
+        except OSError as error:
+            status = f"Could not read the last run: {error}"
+        self.query_one("#status", Label).update(status)
+        self._log_bench = bench
+
     def action_theme(self) -> None:
-        self.theme = "textual-light" if self.theme == "textual-dark" else "textual-dark"
+        self.theme = NEXT_THEME.get(self.theme, "textual-dark")
 
     def action_display_options(self) -> None:
         if self.screen is self.default_screen:
@@ -237,6 +256,8 @@ class Ultio(App):
                 views.Decision("Stop active processes? Completed steps will remain.", "Stop", "Keep running"),
                 self._stop,
             )
+        elif key == "copy-logs":
+            self.query_one(views.OutputLog).copy_logs()
         elif self.runner:
             return
         elif key in ("preview", "review-refs", "start", "retry"):
@@ -264,7 +285,9 @@ class Ultio(App):
             self._show(key)
 
     def _begin(self) -> None:
-        self.query_one("#output", RichLog).clear()
+        self._log_bench = self.plan.bench
+        self.query_one(views.OutputLog).clear()
+        self.query_one("#progress").display = True
         self.query_one("#progress", ProgressBar).update(total=None, progress=0)
         self.query_one("#stop").disabled = False
         self.query_one("#retry").disabled = True
@@ -272,7 +295,10 @@ class Ultio(App):
         self.query_one("#home-btn").disabled = True
         self.step = "Preparing"
         self.started = monotonic()
-        self.runner = Runner(self.plan.bench, self._write_line, self._confirm, self._status)
+        self.runner = Runner(
+            self.plan.bench, self._write_line, self._confirm, self._status, live_line=self._live_line
+        )
+        self._clock()
         self._show("logs")
         self._execute(self.plan, self.runner)
 
@@ -281,7 +307,7 @@ class Ultio(App):
         try:
             plan.execute(run, self._progress)
         except (OSError, RuntimeError, ValueError) as error:
-            self._write_line(str(error))
+            run.log(str(error))
             result = "Stopped" if isinstance(error, Cancelled) else "Failed"
         else:
             result = "Finished"
@@ -295,8 +321,11 @@ class Ultio(App):
         self.query_one("#retry").disabled = result == "Finished"
         self.query_one("#nav").disabled = False
         self.query_one("#home-btn").disabled = False
-        if result == "Finished":
-            self.query_one("#progress", ProgressBar).update(total=1, progress=1)
+        self.query_one("#progress").display = False
+        try:
+            self.query_one(views.OutputLog).save(self._log_bench, result)
+        except OSError as error:
+            self.notify(f"Could not save the last run: {error}", severity="warning")
 
     def _stop(self, yes: bool) -> None:
         if yes and self.runner:
@@ -308,7 +337,15 @@ class Ultio(App):
         return result.get()
 
     def _write_line(self, text: str) -> None:
-        self.call_from_thread(self.query_one("#output", RichLog).write, Text.from_ansi(text))
+        self.call_from_thread(self.query_one(views.OutputLog).write_output, Text.from_ansi(text))
+
+    def _live_line(self, text: str) -> None:
+        def update() -> None:
+            line = self.query_one("#live-line", Static)
+            line.display = bool(text)
+            line.update(Text.from_ansi(text))
+
+        self.call_from_thread(update)
 
     def _progress(self, completed: int, total: int) -> None:
         self.call_from_thread(

@@ -3,10 +3,13 @@
 setup orders checkouts, creation, installation and asset builds. _create selects
 the Bench database options, _install handles rollback decisions and _wizard
 runs initial setup with the country defaults calculated by _wizard_args.
+_wizard_finished checks the wizard response before direct demo creation.
+_demo_check reads queue and site state using the Bench environment.
 """
 
 import json
 from datetime import date
+from pathlib import Path
 
 from .assets import build_pending
 from .config import CORE, App, Site
@@ -136,12 +139,20 @@ def _install(run: Runner, name: str, app: App) -> bool:
 
 
 def _wizard(run: Runner, site: Site) -> None:
+    run.stage("Checking the default queue for orphaned jobs")
+    orphans = _demo_check(run, "orphans")
+    if orphans:
+        run.log(
+            f"Default queue has jobs for missing sites: {', '.join(orphans)}. Skipping the shared worker."
+        )
     run.stage(f"Running setup wizard for {site.site_name} with demo data")
     args = _wizard_args(site, date.today())
+    # Disable the enqueue hook when creating demo data directly.
+    args["setup_demo"] = int(not orphans)
     password = str(args["password"])
     run.secret(password)
     run.secret(json.dumps(password)[1:-1])
-    run.cmd(
+    wizard = run.cmd(
         "bench",
         "--site",
         site.site_name,
@@ -150,8 +161,41 @@ def _wizard(run: Runner, site: Site) -> None:
         "--args",
         json.dumps([args]),
     )
-    run.stage("Processing demo data")
-    run.cmd("bench", "worker", "--queue", "default", "--burst")
+    if orphans:
+        if not _wizard_finished(wizard.stdout):
+            raise RuntimeError(
+                f"Setup wizard has not finished on {site.site_name}. Demo data was not started."
+            )
+        run.stage(f"Creating demo data directly on {site.site_name}")
+        run.cmd("bench", "--site", site.site_name, "execute", "erpnext.setup.demo.setup_demo_data")
+    else:
+        run.stage("Processing demo data")
+        run.cmd("bench", "worker", "--queue", "default", "--burst")
+
+    run.stage(f"Verifying demo data on {site.site_name}")
+    missing = _demo_check(run, "verify", site.site_name)
+    if missing:
+        raise RuntimeError(f"Demo data incomplete on {site.site_name}. Missing: {', '.join(missing)}.")
+
+
+def _wizard_finished(output: str) -> bool:
+    # Bench can print update notices after the wizard's JSON response.
+    for line in reversed(output.splitlines()):
+        if line.startswith('{"status"'):
+            return json.loads(line)["status"] == "ok"
+    return False
+
+
+def _demo_check(run: Runner, *args: str) -> list[str]:
+    result = run.cmd(
+        run.bench / "env/bin/python",
+        "-I",
+        Path(__file__).with_name("demo_checks.py"),
+        *args,
+        cwd=run.bench / "sites",
+        quiet=True,
+    )
+    return json.loads(result.stdout)
 
 
 def _wizard_args(site: Site, today: date) -> dict[str, str | int]:
@@ -164,5 +208,4 @@ def _wizard_args(site: Site, today: date) -> dict[str, str | int]:
         "fy_end_date": f"{year + 1}-{end}",
         "enable_telemetry": 0,
         "allow_recording_first_session": 0,
-        "setup_demo": 1,
     }
