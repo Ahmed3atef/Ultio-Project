@@ -6,9 +6,12 @@ import subprocess
 import sys
 import threading
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from io import TextIOWrapper
 from pathlib import Path
 from time import monotonic
+
+from rich.text import Text
 
 
 class CommandError(RuntimeError):
@@ -29,9 +32,11 @@ class Runner:
         log: Callable[[str], None] = lambda text: sys.stderr.write(text + "\n"),
         confirm: Callable[[str], bool] | None = None,
         status: Callable[[str], None] | None = None,
+        live_line: Callable[[str], None] | None = None,
     ):
         self.bench = bench.resolve()
         self._write = log
+        self._live_line = live_line
         self._status = status
         self._confirm = confirm
         self._secrets = set()
@@ -54,9 +59,21 @@ class Runner:
             self._secrets.add(value)
 
     def log(self, text: str) -> None:
-        for value in self._secrets:
-            text = text.replace(value, "••••")
-        self._write(text)
+        self._write(self._mask(text))
+
+    def _mask(self, text: str, *, partial: bool = False) -> str:
+        # Color codes can split a password across adjacent spans.
+        plain = Text.from_ansi(text).plain if self._secrets and "\x1b" in text else text
+        masked = plain
+        for value in sorted(self._secrets, key=len, reverse=True):
+            masked = masked.replace(value, "••••")
+            if partial:
+                # The rest of a password may arrive in the next pipe read.
+                for length in range(min(len(masked), len(value) - 1), 0, -1):
+                    if masked.endswith(value[:length]):
+                        masked = masked[:-length] + "••••"
+                        break
+        return text if masked == plain else masked
 
     def stage(self, text: str) -> None:
         now = monotonic()
@@ -128,7 +145,8 @@ class Runner:
             if process.stdin:
                 process.stdin.write(input)
                 process.stdin.close()
-            for line in process.stdout:
+            lines = process.stdout if quiet or not self._live_line else self._terminal_lines(process.stdout)
+            for line in lines:
                 output.append(line)
                 if not quiet:
                     self.log(line.rstrip())
@@ -148,3 +166,29 @@ class Runner:
                 self.log(result.stdout.rstrip())
             raise CommandError(str(args[0]), code, result.stdout)
         return result
+
+    def _terminal_lines(self, stream: TextIOWrapper) -> Iterator[str]:
+        """Preview carriage-return redraws and commit the final text on newline or EOF."""
+        pending = bytearray()
+        redraw = False
+        # Read available bytes before universal newline translation turns CR into LF.
+        while chunk := stream.buffer.read1():
+            for part in chunk.splitlines(keepends=True):
+                if pending.endswith(b"\r") and part != b"\n":
+                    pending.clear()
+                pending.extend(part)
+                if part.endswith(b"\n"):
+                    if redraw:
+                        self._live_line("")
+                        redraw = False
+                    yield pending.rstrip(b"\r\n").decode(stream.encoding, "replace") + "\n"
+                    pending.clear()
+                elif part.endswith(b"\r"):
+                    redraw = True
+            if redraw:
+                preview = pending.rstrip(b"\r").decode(stream.encoding, "ignore")
+                self._live_line(self._mask(preview, partial=True))
+        if redraw:
+            self._live_line("")
+        if pending:
+            yield pending.rstrip(b"\r").decode(stream.encoding, "replace")
