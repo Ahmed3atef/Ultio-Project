@@ -56,6 +56,11 @@
       "url": "https://github.com/frappe/pdf_forms.git"
     },
     {
+        "name":"",
+        "branch":"",
+        "url":"https://github.com/Ahmed3atef/frappe_ocr.git"
+    },
+    {
       "name": "erpnext_price_estimation",
       "branch": "develop",
       "url": "https://github.com/frappe/erpnext_price_estimation.git"

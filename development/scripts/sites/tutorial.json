@@ -30,6 +30,10 @@
       "branch": "main"
     },
     {
+        "name":"frappe_ocr",
+        "branch":"develop"
+    },
+    {
       "name": "commit",
       "branch": "main"
     }
