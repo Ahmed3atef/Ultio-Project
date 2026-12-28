@@ -78,10 +78,19 @@ def test_required_app_skipped_before_creation(run: Mock, profile: Site) -> None:
     run.cmd.assert_not_called()
 
 
-@pytest.mark.parametrize("wizard", [True, False])
+@pytest.mark.parametrize(("wizard", "orphans"), [(True, []), (True, ["fabrica.localhost"]), (False, [])])
 def test_profile_order_and_skips(
-    run: Mock, profile: Site, monkeypatch: pytest.MonkeyPatch, wizard: bool
+    run: Mock, profile: Site, monkeypatch: pytest.MonkeyPatch, wizard: bool, orphans: list[str]
 ) -> None:
+    check = (run.bench / "env/bin/python", "-I", Path(sites.__file__).with_name("demo_checks.py"))
+
+    def command(*args, **kwargs) -> CompletedProcess:
+        if args[:3] == check:
+            assert kwargs["cwd"] == run.bench / "sites"
+            return CompletedProcess(args, 0, json.dumps(orphans if args[3] == "orphans" else []))
+        return CompletedProcess(args, 0, '{"status": "ok"}\nA newer version of bench is available\n')
+
+    run.cmd.side_effect = command
     checkout = Mock()
     monkeypatch.setattr(sites, "checkout", checkout)
     for app in profile.apps:
@@ -99,9 +108,10 @@ def test_profile_order_and_skips(
         wizard_args = next(command[-1] for command in commands if "--args" in command)
         (payload,) = json.loads(wizard_args)
         assert payload["company_name"] == "Acme"
-        assert payload["setup_demo"] == 1
+        assert payload["setup_demo"] == int(not orphans)
         assert payload["password"] == "secret"
         run.secret.assert_any_call("secret")
+        expected.append((*check, "orphans"))
         expected.append(
             (
                 *prefix,
@@ -111,7 +121,12 @@ def test_profile_order_and_skips(
                 wizard_args,
             )
         )
-        expected.append(("bench", "worker", "--queue", "default", "--burst"))
+        if orphans:
+            expected.append((*prefix, "execute", "erpnext.setup.demo.setup_demo_data"))
+            assert "fabrica.localhost" in str(run.log.call_args_list)
+        else:
+            expected.append(("bench", "worker", "--queue", "default", "--burst"))
+        expected.append((*check, "verify", profile.site_name))
     expected.extend(
         [
             (*prefix, "install-app", "extra"),
@@ -121,6 +136,35 @@ def test_profile_order_and_skips(
         ]
     )
     assert commands == expected
+
+
+def test_orphans_do_not_start_demo_before_wizard_finishes(run: Mock, profile: Site) -> None:
+    run.cmd.side_effect = [
+        CompletedProcess([], 0, '["old.localhost"]'),
+        CompletedProcess([], 0, '{"status": "registered"}'),
+    ]
+    with pytest.raises(RuntimeError, match="wizard.*test.localhost"):
+        sites._wizard(run, profile)
+    assert run.cmd.call_count == 2
+
+
+@pytest.mark.parametrize("orphans", [[], ["old.localhost"]])
+def test_incomplete_demo_stops_setup(
+    run: Mock, profile: Site, monkeypatch: pytest.MonkeyPatch, orphans: list[str]
+) -> None:
+    def command(*args, **kwargs) -> CompletedProcess:
+        if "orphans" in args:
+            return CompletedProcess(args, 0, json.dumps(orphans))
+        if "verify" in args:
+            return CompletedProcess(args, 0, '["Sales Order"]')
+        return CompletedProcess(args, 0, '{"status": "ok"}')
+
+    monkeypatch.setattr(sites, "checkout", Mock())
+    run.cmd.side_effect = command
+    with pytest.raises(RuntimeError, match="test.localhost.*Sales Order"):
+        sites.setup(run, profile, set(), install=True, db="postgresql", password="pw", wizard=True)
+    assert not any("migrate" in entry.args for entry in run.cmd.call_args_list)
+    assert call("Site ready: test.localhost") not in run.log.call_args_list
 
 
 @pytest.mark.parametrize("rollback", [True, False])

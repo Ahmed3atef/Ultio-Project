@@ -10,9 +10,14 @@ import pytest
 from textual.widgets import ContentSwitcher, Input, Select, SelectionList, Static
 
 from ultio import config, views
-from ultio.runner import Runner
+from ultio.runner import Cancelled, Runner
 from ultio.ui import Ultio
 from ultio.workflow import Plan
+
+
+@pytest.fixture(autouse=True)
+def log_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
 
 
 @pytest.fixture
@@ -98,9 +103,99 @@ def test_stop_running_bench(app: Ultio, monkeypatch: pytest.MonkeyPatch) -> None
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("result", ["Finished", "Failed", "Stopped"])
+def test_restore_last_run(app: Ultio, monkeypatch: pytest.MonkeyPatch, result: str) -> None:
+    def execute(plan: Plan, run: Runner, progress) -> None:
+        run.secret("secret-password")
+        run.log("starting\nsecret-\x1b[31mpassword\x1b[0m")
+        if result == "Failed":
+            raise RuntimeError("error secret-password")
+        if result == "Stopped":
+            raise Cancelled("stopped")
+
+    async def scenario() -> None:
+        async with app.run_test(size=(90, 24)) as pilot:
+            await pilot.press("f2")
+            await pilot.click("#execute")
+            await app.workers.wait_for_complete()
+            assert app.step == result
+            assert not app.query_one("#progress").display
+            assert not app.bench.exists()
+
+        restored = Ultio(app.bench)
+        async with restored.run_test(size=(90, 24)) as pilot:
+            await pilot.press("f3")
+            assert result in str(restored.query_one("#status").content)
+            assert not restored.query_one("#progress").display
+            assert restored.query_one("#retry").disabled
+            await pilot.click("#copy-logs")
+            ending = {"Finished": "", "Failed": "\nerror ••••", "Stopped": "\nstopped"}[result]
+            assert restored.clipboard == "starting\n••••" + ending
+            await pilot.click("#nav-settings")
+            restored.query_one("#bench", Input).value = str(app.bench.parent / "other")
+            await pilot.click("#nav-logs")
+            assert not restored.query_one(views.OutputLog).lines
+            assert "No saved" in str(restored.query_one("#status").content)
+
+    monkeypatch.setattr(Plan, "execute", execute)
+    asyncio.run(scenario())
+
+
+def test_live_progress_keeps_only_the_final_line(app: Ultio, monkeypatch: pytest.MonkeyPatch) -> None:
+    def execute(plan: Plan, run: Runner, progress) -> None:
+        run.cmd(
+            sys.executable,
+            "-c",
+            r'print("Starting\n\rUpdating 3%\rUpdating 4%\rUpdating 100%\nDone")',
+            cwd=app.bench.parent,
+        )
+
+    async def scenario() -> None:
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press("f2")
+            await pilot.click("#execute")
+            await app.workers.wait_for_complete()
+            await pilot.click("#copy-logs")
+            assert app.clipboard == "Starting\nUpdating 100%\nDone"
+            assert not app.query_one("#live-line").display
+
+    monkeypatch.setattr(Plan, "execute", execute)
+    asyncio.run(scenario())
+
+
+def test_copy_logs(app: Ultio) -> None:
+    async def scenario() -> None:
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press("f3")
+            app.runner = Runner(app.bench, app._write_line)
+            app.runner.secret("hidden-password")
+            await asyncio.to_thread(app.runner.log, "\x1b[31mError\x1b[0m installing insights")
+            await asyncio.to_thread(app.runner.log, "status 167 hidden-password")
+            await pilot.pause()
+            await pilot.mouse_down("#output", offset=(6, 0))
+            await pilot.hover("#output", offset=(9, 1))
+            await pilot.mouse_up("#output", offset=(9, 1))
+            await pilot.press("ctrl+c")
+            assert app.clipboard == "installing insights\nstatus 167"
+
+            long_line = "details " * 20
+            await asyncio.to_thread(app.runner.log, long_line)
+            await pilot.click("#copy-logs")
+            assert app.clipboard == f"Error installing insights\nstatus 167 ••••\n{long_line}"
+            app.runner = None
+            app.query_one("#output").clear()
+            await asyncio.to_thread(app._write_line, "Next run")
+            await pilot.pause(app.query_one("#copy-logs").active_effect_duration)
+            await pilot.click("#copy-logs")
+            assert app.clipboard == "Next run"
+
+    asyncio.run(scenario())
+
+
 def test_display_controls(app: Ultio) -> None:
     async def scenario() -> None:
         async with app.run_test(size=(80, 24)) as pilot:
+            assert app.theme == "textual-dark"
             await pilot.press("f4", "f5")
             assert app.theme == "textual-light"
             assert isinstance(app.screen, views.DisplayOptions)
@@ -110,6 +205,15 @@ def test_display_controls(app: Ultio) -> None:
             assert app.screen is app.default_screen
             assert app.screen.has_class("compact")
             assert not app.query_one("#output").auto_scroll
+            await pilot.press("f5")
+            await pilot.click("DisplayOptions Button")
+            assert app.screen is app.default_screen
+            assert app.query_one(ContentSwitcher).current == "home"
+            for theme in ("cyberpunk-2077", "edgerunners", "textual-dark"):
+                await pilot.press("f4")
+                assert app.current_theme.name == theme
+                assert app.screen.has_class("compact")
+                assert not app.query_one("#output").auto_scroll
 
     asyncio.run(scenario())
 

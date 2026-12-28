@@ -4,11 +4,21 @@ import os
 import platform
 import shutil
 import socket
+from collections import deque
+from hashlib import sha256
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from typing import Self
 
+from rich.cells import cell_len
+from rich.segment import Segment
+from rich.style import Style
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
+from textual.selection import Selection
+from textual.strip import Strip
 from textual.widgets import (
     Button,
     Checkbox,
@@ -155,6 +165,77 @@ def settings(bench: Path) -> ComposeResult:
         yield Button("Back to setup", id="save", variant="primary")
 
 
+class OutputLog(RichLog):
+    """Keep plain output for copying and expose rendered rows to Textual's mouse selection."""
+
+    def __init__(self) -> None:
+        super().__init__(wrap=True, max_lines=5000, min_width=1, id="output")
+        self._plain_lines: deque[str] = deque(maxlen=self.max_lines)
+
+    def write_output(self, text: Text) -> None:
+        self._plain_lines.extend(text.plain.split("\n"))
+        self.write(text)
+
+    def clear(self) -> Self:
+        self._plain_lines.clear()
+        return super().clear()
+
+    @staticmethod
+    def _log_path(bench: Path) -> Path:
+        # A failed initialization may leave no bench directory.
+        state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+        key = sha256(os.fsencode(bench)).hexdigest()
+        return state / "ultio" / f"{key}.log"
+
+    def save(self, bench: Path, result: str) -> None:
+        path = self._log_path(bench)
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as log:
+            log.write(result + "\n")
+            log.write("\n".join(self._plain_lines))
+        Path(log.name).replace(path)
+
+    def restore(self, bench: Path) -> str:
+        self.clear()
+        path = self._log_path(bench)
+        if not path.is_file():
+            return "No saved run for this bench"
+        result, _, output = path.read_text(encoding="utf-8").partition("\n")
+        if output:
+            self.write_output(Text(output))
+        return f"Last run · {result}"
+
+    def copy_logs(self) -> None:
+        if self._plain_lines:
+            self.app.copy_to_clipboard("\n".join(self._plain_lines))
+            self.notify("Logs copied")
+        else:
+            self.notify("No logs to copy")
+
+    def get_selection(self, selection: Selection) -> tuple[str, str]:
+        selected = []
+        for y, line in enumerate(self.lines):
+            if span := selection.get_span(y):
+                start, end = span
+                selected.append(line.text[start : None if end == -1 else end])
+        return "\n".join(selected), "\n"
+
+    def render_line(self, y: int) -> Strip:
+        """Map screen cells to log rows and highlight the selected characters."""
+        line = super().render_line(y)
+        x, scroll_y = self.scroll_offset
+        row = scroll_y + y
+        if self.text_selection and (span := self.text_selection.get_span(row)):
+            start, end = span
+            text = line.text
+            start = max(0, start - x)
+            end = len(text) if end == -1 else max(start, end - x)
+            highlighted = Strip([Segment(text[start:end], self.rich_style + Style(reverse=True))])
+            left, right = cell_len(text[:start]), cell_len(text[:end])
+            line = Strip.join((line.crop(0, left), highlighted, line.crop(right)))
+        return line.apply_offsets(x, row)
+
+
 def execution() -> ComposeResult:
     with Vertical(id="review"):
         yield Label("Review changes", classes="title")
@@ -164,11 +245,13 @@ def execution() -> ComposeResult:
             yield Button("Back", id="back")
             yield Button("Run", id="execute", variant="primary")
     with Vertical(id="logs"):
-        yield Label("Activity", id="status", classes="title", markup=False)
+        yield Label("", id="status", classes="title", markup=False)
         yield ProgressBar(show_eta=False, id="progress")
-        yield RichLog(wrap=True, max_lines=5000, min_width=1, id="output")
+        yield OutputLog()
+        yield Static("", id="live-line", markup=False)
         with Horizontal():
             yield Button("Stop", id="stop", variant="error", disabled=True)
+            yield Button("Copy logs", id="copy-logs")
             yield Button("Review again", id="retry", disabled=True)
             yield Button("Dashboard", id="home-btn")
 
@@ -191,5 +274,6 @@ class DisplayOptions(ModalScreen):
         else:
             self.app.query_one(RichLog).auto_scroll = event.value
 
-    def on_button_pressed(self) -> None:
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        event.stop()
         self.dismiss()
